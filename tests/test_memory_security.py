@@ -44,6 +44,13 @@ SECRET_PROBES: list[tuple[str, str]] = [
         "dozjgNryP4J3jVmNHl0w5NXgL0n3I9PlFUP0THsR8U",
     ),
     ("export DB_PASSWORD='pw9'", "pw9'"),
+    ("SECRET_KEY=abc123def456ghi", "abc123def456ghi"),
+    ("GITHUB_TOKEN=ghp_x", "ghp_x"),
+    # Secret-bearing key names are redacted whatever the value looks like.
+    ("SIGNING_KEY=s3cr3t", "s3cr3t"),
+    ("MYSQL_PWD=hunter2", "hunter2"),
+    # Any other *_KEY is redacted when its value is a long random-looking string.
+    ("SOME_KEY=Zx9fQ2mLp8Vr3TnWb7YcA4dE", "Zx9fQ2mLp8Vr3TnWb7YcA4dE"),
 ]
 
 # Ordinary error text, stack traces and fix text: redaction must leave each unchanged.
@@ -70,6 +77,17 @@ FALSE_POSITIVE_CORPUS: list[str] = [
     "TypeError: unsupported operand type(s) for +: 'int' and 'str' at risk-skeleton-builder-step-1234567890",
     "E   assert {'token_type': 'bearer'} == {'token_type': 'basic'}",
     "npm ERR! code E401 Unable to authenticate, need: Basic realm=\"GitHub Package Registry\"",
+    # Environment-style names that merely end in KEY or PWD but carry no secret.
+    "PWD=/srv/app",
+    "OLDPWD=/tmp/x",
+    "PRIMARY_KEY=id",
+    "CACHE_KEY: user:42",
+    "CACHE_KEY=user:42:profile",
+    "SORT_KEY=name",
+    "FOREIGN_KEY=user_id",
+    "MONKEY=banana",
+    "HOTKEY=ctrl+k",
+    "KEYBOARD_LAYOUT=us",
 ]
 
 

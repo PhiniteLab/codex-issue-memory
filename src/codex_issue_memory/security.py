@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Callable
 import json
 import logging
 import os
@@ -39,12 +40,27 @@ _INLINE_TOKEN_RE = re.compile(
     + r"|eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"  # JWTs
     + r")"
 )
-# Environment-style assignment of a secret variable: OPENAI_API_KEY=...,
-# AWS_SECRET_ACCESS_KEY=..., GITHUB_TOKEN: ..., DB_PASSWORD='...'.
+# Environment-style assignment of a variable whose name ends in a secret word
+# (SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL[S]), in ``_PWD`` or in ``_KEY``:
+# OPENAI_API_KEY=..., AWS_SECRET_ACCESS_KEY=..., GITHUB_TOKEN: ..., DB_PASSWORD='...'.
+# A bare ``PWD`` is the shell's working directory, not a secret, and is not
+# matched. ``_redact_env_assignment`` decides which ``*_KEY`` names are secrets.
 _ENV_SECRET_RE = re.compile(
-    r"(?<![A-Za-z0-9_])((?:[A-Z][A-Z0-9]*_)*(?:[A-Z0-9]+_KEY|SECRET|TOKEN|PASSWORD|PASSWD|PWD|CREDENTIALS?))"
+    r"(?<![A-Za-z0-9_])((?:[A-Z][A-Z0-9]*_)*(?:[A-Z0-9]+_(?:KEY|PWD)|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS?))"
     r"(\s*[:=]\s*)([\"']?)([^\s\"',;]+)"
 )
+# An underscore-separated word of the variable name that makes the value a secret.
+_ENV_SECRET_WORDS = frozenset(
+    {"SECRET", "TOKEN", "PASSWORD", "PASSWD", "PWD", "CREDENTIAL", "CREDENTIALS"}
+)
+# ``<word>_KEY`` names that carry a secret. Any other ``*_KEY`` (PRIMARY_KEY,
+# CACHE_KEY, SORT_KEY, FOREIGN_KEY, ...) is an identifier or a cache key, and is
+# redacted only when its value itself looks like a secret.
+_ENV_SECRET_KEY_QUALIFIERS = frozenset(
+    {"API", "ACCESS", "AUTH", "CLIENT", "ENCRYPTION", "MASTER", "PRIVATE", "SIGNING"}
+)
+# 20+ characters mixing letters and digits, with no path separator, colon or dot.
+_RANDOM_VALUE_RE = re.compile(r"[A-Za-z0-9_\-+=]{20,}")
 # A bare lowercase ``token: <value>`` keeps prose such as ``token: expected``
 # by requiring a value of 12+ characters with a digit in it.
 _TOKEN_FIELD_RE = re.compile(
@@ -56,7 +72,30 @@ _URL_USERINFO_RE = re.compile(
     r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s/:@\"']+:)([^\s/@\"']+)(@)"
 )
 
-_TEXT_REPLACEMENTS: list[tuple[re.Pattern[str], str]] = [
+
+def _env_name_is_secret(name: str) -> bool:
+    words = name.split("_")
+    if _ENV_SECRET_WORDS.intersection(words):
+        return True
+    return len(words) > 1 and words[-2] in _ENV_SECRET_KEY_QUALIFIERS
+
+
+def _looks_random_value(value: str) -> bool:
+    return bool(
+        _RANDOM_VALUE_RE.fullmatch(value)
+        and re.search(r"[A-Za-z]", value)
+        and re.search(r"[0-9]", value)
+    )
+
+
+def _redact_env_assignment(match: re.Match[str]) -> str:
+    name, separator, quote, value = match.groups()
+    if _env_name_is_secret(name) or _looks_random_value(value):
+        return f"{name}{separator}{quote}[REDACTED]"
+    return match.group(0)
+
+
+_TEXT_REPLACEMENTS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
     (
         re.compile(
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
@@ -66,7 +105,7 @@ _TEXT_REPLACEMENTS: list[tuple[re.Pattern[str], str]] = [
     ),
     (_INLINE_TOKEN_RE, "[REDACTED]"),
     (_URL_USERINFO_RE, r"\1[REDACTED]\3"),
-    (_ENV_SECRET_RE, r"\1\2\3[REDACTED]"),
+    (_ENV_SECRET_RE, _redact_env_assignment),
     (_TOKEN_FIELD_RE, r"\1\2\3[REDACTED]"),
     (re.compile(r"(?i)(\bbearer\s+)([A-Za-z0-9\-\._~\+/=]+)"), r"\1[REDACTED]"),
     (re.compile(r"(?i)(\bauthorization\s*[:=]\s*)([^\s,;]+)"), r"\1[REDACTED]"),

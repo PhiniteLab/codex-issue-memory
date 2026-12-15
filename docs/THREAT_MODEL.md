@@ -64,8 +64,12 @@ sessions.
   vendor token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`,
   `glpat-`, `sk-`, `sk_live_`/`sk_test_`, `AKIA`/`ASIA`, `xox?-`, `AIza`, `hf_`),
   JWTs, URL userinfo passwords (`scheme://user:password@host`), environment-style
-  assignments of secret variables (`*_KEY`, `*_SECRET`, `*_TOKEN`,
-  `*_PASSWORD`, `SECRET=`, `TOKEN=`, ...), `token: <value>` with a value of 12 or
+  assignments of secret variables (`*_SECRET`, `*_TOKEN`, `*_PASSWORD`,
+  `*_PWD`, `SECRET=`, `TOKEN=`, ...; a `*_KEY` name is redacted when it names a
+  secret, such as `API_KEY`, `ACCESS_KEY`, `SECRET_KEY` or `PRIVATE_KEY`, and any
+  other `*_KEY` only when its value is 20 or more random-looking characters, so
+  `PRIMARY_KEY=id`, `CACHE_KEY=user:42` and the shell's `PWD=/srv/app` stay
+  readable), `token: <value>` with a value of 12 or
   more characters containing a digit, `Bearer` and `Authorization` values,
   `password=`/`api_key=`/`client_secret=`-style pairs and PEM private keys.
   A long bare token with none of these anchors is redacted only when it is a
