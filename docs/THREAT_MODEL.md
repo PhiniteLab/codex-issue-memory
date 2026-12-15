@@ -65,10 +65,12 @@ sessions.
   `glpat-`, `sk-`, `sk_live_`/`sk_test_`, `AKIA`/`ASIA`, `xox?-`, `AIza`, `hf_`),
   JWTs, URL userinfo passwords (`scheme://user:password@host`), environment-style
   assignments of secret variables (`*_SECRET`, `*_TOKEN`, `*_PASSWORD`,
-  `*_PWD`, `SECRET=`, `TOKEN=`, ...; a `*_KEY` name is redacted when it names a
-  secret, such as `API_KEY`, `ACCESS_KEY`, `SECRET_KEY` or `PRIVATE_KEY`, and any
-  other `*_KEY` only when its value is 20 or more random-looking characters, so
-  `PRIMARY_KEY=id`, `CACHE_KEY=user:42` and the shell's `PWD=/srv/app` stay
+  `*_PWD`, `SECRET=`, `TOKEN=`, ...; every `*_KEY` is redacted unless its full
+  name is on an allowlist of known identifiers such as `PRIMARY_KEY`,
+  `CACHE_KEY` or `SORT_KEY`, and even an allowlisted name is redacted when its
+  value is 24 or more base64-like characters that is not a plain path, so
+  `HMAC_KEY=...` and `SSH_KEY=...` are redacted while `PRIMARY_KEY=id`,
+  `CACHE_KEY=user:42` and the shell's `PWD=/srv/app` stay
   readable), `token: <value>` with a value of 12 or
   more characters containing a digit, `Bearer` and `Authorization` values,
   `password=`/`api_key=`/`client_secret=`-style pairs and PEM private keys.

@@ -44,7 +44,7 @@ _INLINE_TOKEN_RE = re.compile(
 # (SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL[S]), in ``_PWD`` or in ``_KEY``:
 # OPENAI_API_KEY=..., AWS_SECRET_ACCESS_KEY=..., GITHUB_TOKEN: ..., DB_PASSWORD='...'.
 # A bare ``PWD`` is the shell's working directory, not a secret, and is not
-# matched. ``_redact_env_assignment`` decides which ``*_KEY`` names are secrets.
+# matched. ``_redact_env_assignment`` applies the ``*_KEY`` allowlist below.
 _ENV_SECRET_RE = re.compile(
     r"(?<![A-Za-z0-9_])((?:[A-Z][A-Z0-9]*_)*(?:[A-Z0-9]+_(?:KEY|PWD)|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS?))"
     r"(\s*[:=]\s*)([\"']?)([^\s\"',;]+)"
@@ -53,14 +53,22 @@ _ENV_SECRET_RE = re.compile(
 _ENV_SECRET_WORDS = frozenset(
     {"SECRET", "TOKEN", "PASSWORD", "PASSWD", "PWD", "CREDENTIAL", "CREDENTIALS"}
 )
-# ``<word>_KEY`` names that carry a secret. Any other ``*_KEY`` (PRIMARY_KEY,
-# CACHE_KEY, SORT_KEY, FOREIGN_KEY, ...) is an identifier or a cache key, and is
-# redacted only when its value itself looks like a secret.
-_ENV_SECRET_KEY_QUALIFIERS = frozenset(
-    {"API", "ACCESS", "AUTH", "CLIENT", "ENCRYPTION", "MASTER", "PRIVATE", "SIGNING"}
-)
-# 20+ characters mixing letters and digits, with no path separator, colon or dot.
-_RANDOM_VALUE_RE = re.compile(r"[A-Za-z0-9_\-+=]{20,}")
+# A ``*_KEY`` value is redacted by default: the name list of secret keys is open
+# ended (HMAC_KEY, SSH_KEY, STRIPE_KEY, ...). Only these full names are known
+# identifiers or cache keys; their value is still redacted when it looks like a
+# secret (``_looks_secret_blob``). A prefixed name (``APP_CACHE_KEY``) is not on
+# the list and is redacted.
+_ENV_KEY_ALLOWLIST = frozenset(
+    {
+        "PRIMARY_KEY", "FOREIGN_KEY", "SORT_KEY", "CACHE_KEY", "PARTITION_KEY",
+        "HASH_KEY", "RANGE_KEY", "UNIQUE_KEY", "INDEX_KEY", "LOOKUP_KEY",
+        "GROUP_KEY", "ORDER_KEY", "ROW_KEY", "COMPOSITE_KEY", "IDEMPOTENCY_KEY",
+        "DEDUP_KEY", "SHARD_KEY", "ROUTING_KEY", "MAP_KEY", "DICT_KEY",
+        "TRANSLATION_KEY", "I18N_KEY",
+    }
+)  # fmt: skip
+# 24+ base64 / base64url characters: no space, colon (so no ``scheme://``) or comma.
+_BLOB_VALUE_RE = re.compile(r"[A-Za-z0-9_\-+=/.]{24,}")
 # A bare lowercase ``token: <value>`` keeps prose such as ``token: expected``
 # by requiring a value of 12+ characters with a digit in it.
 _TOKEN_FIELD_RE = re.compile(
@@ -73,29 +81,28 @@ _URL_USERINFO_RE = re.compile(
 )
 
 
-def _env_name_is_secret(name: str) -> bool:
-    words = name.split("_")
-    if _ENV_SECRET_WORDS.intersection(words):
-        return True
-    return len(words) > 1 and words[-2] in _ENV_SECRET_KEY_QUALIFIERS
-
-
-def _looks_random_value(value: str) -> bool:
-    return bool(
-        _RANDOM_VALUE_RE.fullmatch(value)
-        and re.search(r"[A-Za-z]", value)
-        and re.search(r"[0-9]", value)
-    )
+def _looks_secret_blob(value: str) -> bool:
+    """True for a long base64-like value that is not a plain path."""
+    if not _BLOB_VALUE_RE.fullmatch(value) or value.startswith(("/", "./", "~")):
+        return False
+    classes = (r"[a-z]", r"[A-Z]", r"[0-9]")
+    return sum(bool(re.search(pattern, value)) for pattern in classes) >= 2
 
 
 def _redact_env_assignment(match: re.Match[str]) -> str:
     name, separator, quote, value = match.groups()
-    if _env_name_is_secret(name) or _looks_random_value(value):
-        return f"{name}{separator}{quote}[REDACTED]"
-    return match.group(0)
+    if _ENV_SECRET_WORDS.intersection(name.split("_")):
+        keep = False
+    else:  # a ``*_KEY`` name: deny by default, allow known identifiers
+        keep = name in _ENV_KEY_ALLOWLIST and not _looks_secret_blob(value)
+    if keep:
+        return match.group(0)
+    return f"{name}{separator}{quote}[REDACTED]"
 
 
-_TEXT_REPLACEMENTS: list[tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]] = [
+_TEXT_REPLACEMENTS: list[
+    tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]
+] = [
     (
         re.compile(
             r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",

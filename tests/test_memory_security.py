@@ -49,8 +49,16 @@ SECRET_PROBES: list[tuple[str, str]] = [
     # Secret-bearing key names are redacted whatever the value looks like.
     ("SIGNING_KEY=s3cr3t", "s3cr3t"),
     ("MYSQL_PWD=hunter2", "hunter2"),
-    # Any other *_KEY is redacted when its value is a long random-looking string.
+    # Any *_KEY name that is not on the allowlist of known identifiers is redacted.
     ("SOME_KEY=Zx9fQ2mLp8Vr3TnWb7YcA4dE", "Zx9fQ2mLp8Vr3TnWb7YcA4dE"),
+    ("HMAC_KEY=abc", "abc"),
+    ("JWT_KEY=shortvalue", "shortvalue"),
+    ("SSH_KEY=xyz", "xyz"),
+    ("WEBHOOK_KEY=whsec_x", "whsec_x"),
+    ("STRIPE_KEY=rk_test_abc", "rk_test_abc"),
+    ("SOME_KEY=aB3/dE5+fG7hI9jK1lM3nO5pQ7==", "aB3/dE5+fG7hI9jK1lM3nO5pQ7=="),
+    # An allowlisted identifier name is still redacted when the value is a base64 secret.
+    ("CACHE_KEY=aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1/v", "aB3dE5fG7hI9jK1lM3nO5pQ7rS9tU1/v"),
 ]
 
 # Ordinary error text, stack traces and fix text: redaction must leave each unchanged.
@@ -88,6 +96,8 @@ FALSE_POSITIVE_CORPUS: list[str] = [
     "MONKEY=banana",
     "HOTKEY=ctrl+k",
     "KEYBOARD_LAYOUT=us",
+    "PARTITION_KEY=tenant_id",
+    "CACHE_KEY=/var/cache/app/index",
 ]
 
 
