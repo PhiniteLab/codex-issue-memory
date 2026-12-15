@@ -304,12 +304,15 @@ make paper-all-full
 ```
 
 The numbers produced by `make paper-all-smoke` come from the small committed
-seed dataset (`data/paper_seed`) with seeds 0 and 1. These smoke-scale results
-are the ones the paper reports: every number in the manuscript is generated from
-`data/paper_seed`, and `make paper-verify-smoke` reproduces them byte for byte.
+seed dataset (`data/paper_seed`) with seeds 0 and 1. The paper's offline
+evaluation is this smoke-scale run: `make paper-verify-smoke` regenerates its 42
+result files and checks them byte for byte against the published ones. Two parts
+of the paper are not regenerated here: the 200-case live hot-path measurement
+(success rate and latency), for which this repository has no generating script,
+and the figures, which need `matplotlib` and are not byte-compared.
 `make paper-all-full` is a larger run over `data/paper_benchmark` that the paper
-did not report. Neither run is evidence that RSCB-MC performs better than the
-baseline retrieval policy.
+did not report. None of these runs is evidence that RSCB-MC performs better than
+the baseline retrieval policy.
 
 Check that the smoke results reproduce byte for byte:
 
