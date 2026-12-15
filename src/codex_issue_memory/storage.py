@@ -12,14 +12,14 @@ import sqlite3
 from typing import Any, Iterator
 from uuid import uuid4
 
-try:
-    import fcntl
-except ImportError:  # Windows: no cross-process migration lock (docs/UPGRADING.md)
-    fcntl = None  # type: ignore[assignment]
-
 from .lifecycle import read_server_lifecycle_status
 from .backup import BackupManager
-from .migrations import MigrationRunner, PreMigrationBackupError, SchemaState
+from .migrations import (
+    MigrationRunner,
+    PreMigrationBackupError,
+    SchemaState,
+    migration_lock,
+)
 from .normalization import comma_join, normalize_text, parse_tag_string, tokenize
 from .rl_shadow import RSCB_MC_SHADOW_POLICY_NAME
 from .security import restrict_permissions, sanitize_strings, sanitize_text
@@ -158,17 +158,18 @@ class IssueMemoryStore:
             self._redact(" ".join(path_tokens)),
         )
 
-    def connect(self) -> sqlite3.Connection:
+    def connect(self, *, busy_timeout_ms: int = 5000) -> sqlite3.Connection:
         self.settings.ensure_dirs()
         db_path = self.settings.db_path
         created = not db_path.exists()
-        conn = sqlite3.connect(db_path, timeout=30.0)
+        # The lock wait is set at open, so it also bounds the journal-mode switch
+        # below, which waits on a lock like any other statement.
+        conn = sqlite3.connect(db_path, timeout=int(busy_timeout_ms) / 1000)
         if created:
             # Before WAL is switched on: SQLite gives -wal/-shm the database's mode.
             restrict_permissions(db_path, 0o600)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
-        conn.execute("PRAGMA busy_timeout = 5000;")
         conn.execute("PRAGMA journal_mode = WAL;")
         conn.execute("PRAGMA synchronous = NORMAL;")
         conn.execute("PRAGMA temp_store = MEMORY;")
@@ -178,10 +179,11 @@ class IssueMemoryStore:
     def managed_connection(
         self, *, immediate: bool = False, busy_timeout_ms: int | None = None
     ) -> Iterator[sqlite3.Connection]:
-        conn = self.connect()
+        if busy_timeout_ms is None:
+            conn = self.connect()
+        else:
+            conn = self.connect(busy_timeout_ms=busy_timeout_ms)
         try:
-            if busy_timeout_ms is not None:
-                conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)};")
             if immediate:
                 conn.execute("BEGIN IMMEDIATE;")
             yield conn
@@ -193,35 +195,30 @@ class IssueMemoryStore:
             conn.close()
 
     def initialize(self) -> None:
-        with self._migration_lock(), self.managed_connection() as conn:
-            self._backup_before_pending_migrations(conn)
-            self._migration_runner.apply_all(conn)
+        self.migrate()
 
     def migrate(self, *, target_version: int | None = None) -> SchemaState:
-        with self._migration_lock(), self.managed_connection() as conn:
-            self._backup_before_pending_migrations(conn, target_version=target_version)
-            self._migration_runner.apply_all(conn, target_version=target_version)
-            return self._migration_runner.schema_state(conn)
-
-    @contextmanager
-    def _migration_lock(self) -> Iterator[None]:
-        """Hold an exclusive lock on ``<db_path>.migrate.lock`` across processes.
-
-        Serializes the check, backup and migrate section of concurrent starts; the
-        connection opened under the lock re-reads the schema state. POSIX ``flock``;
-        a no-op where ``fcntl`` is missing (Windows). Closing the file releases it.
-        """
+        runner = self._migration_runner
+        db_path = self.settings.db_path
+        try:
+            first_start = db_path.stat().st_size == 0
+        except FileNotFoundError:
+            first_start = True
+        # Nothing pending: no lock, so an up-to-date start never waits on one. A
+        # missing or empty file goes straight to the lock: concurrent first starts
+        # must not race to switch it to WAL outside the lock.
+        if not first_start:
+            with self.managed_connection() as conn:
+                if not runner.pending(conn, target_version=target_version):
+                    runner.check_applied(conn)
+                    return runner.schema_state(conn)
+        # The connection opened under the lock re-reads the schema state, since
+        # another process may have migrated or restored the database meanwhile.
         self.settings.ensure_dirs()
-        lock_path = self.settings.db_path.with_name(
-            self.settings.db_path.name + ".migrate.lock"
-        )
-        created = not lock_path.exists()
-        with open(lock_path, "a+b") as lock_file:
-            if created:
-                restrict_permissions(lock_path, 0o600)
-            if fcntl is not None:
-                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
-            yield
+        with migration_lock(db_path), self.managed_connection() as conn:
+            self._backup_before_pending_migrations(conn, target_version=target_version)
+            runner.apply_all(conn, target_version=target_version)
+            return runner.schema_state(conn)
 
     def _backup_before_pending_migrations(
         self, conn: sqlite3.Connection, *, target_version: int | None = None
@@ -289,8 +286,9 @@ class IssueMemoryStore:
         except Exception as exc:
             raise PreMigrationBackupError(
                 f"Schema upgrade aborted: the pre-migration backup failed, so {unchanged}. "
-                f"Backup attempted in {self.settings.backup_dir}: {exc!r}. Make that "
-                "directory writable (or set ISSUE_MEMORY_BACKUP_DIR) and start again."
+                f"Backup attempted in {self.settings.backup_dir}: {exc!r}. Fix that cause "
+                "(for example make the directory writable, or set "
+                "ISSUE_MEMORY_BACKUP_DIR) and start again."
             ) from exc
         _logger.warning(
             "Pre-migration backup of %s (schema v%d, pending migrations %s) written to %s",

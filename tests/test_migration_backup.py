@@ -8,13 +8,15 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 from pathlib import Path
 import unittest
+from collections.abc import Callable
 from unittest import mock
 
 from codex_issue_memory.backup import BackupManager
-from codex_issue_memory.migrations import MigrationError
+from codex_issue_memory.migrations import MigrationError, MigrationRunner
 from codex_issue_memory.storage import IssueMemoryStore
 
 V15_TABLES = (
@@ -253,6 +255,83 @@ class MigrationBackupTests(unittest.TestCase):
         self.assertIn("ISSUE_MEMORY_LOCAL_BACKUP_KEEP=0", str(ctx.exception))
         self.assertEqual(self.store.schema_state().current_version, 14)
         self._assert_rows_intact(pattern_id)
+
+    def _hold_lock_for(self, seconds: float) -> Callable[[], None]:
+        """Hold ``<db>.migrate.lock`` from this process; released after ``seconds``."""
+        import fcntl
+
+        lock_path = Path(str(self.store.settings.db_path) + ".migrate.lock")
+        holder = open(lock_path, "a+b")  # noqa: SIM115 - closed by the timer or cleanup
+        fcntl.flock(holder.fileno(), fcntl.LOCK_EX)
+        timer = threading.Timer(seconds, holder.close)
+        timer.start()
+
+        def release() -> None:
+            timer.cancel()
+            holder.close()
+
+        self.addCleanup(release)
+        return release
+
+    @unittest.skipIf(os.name != "posix", "the migration lock is POSIX flock")
+    def test_a_held_migration_lock_fails_a_pending_start_with_a_clear_error(
+        self,
+    ) -> None:
+        pattern_id = self._v14_with_rows()
+        release = self._hold_lock_for(3.0)
+        with mock.patch(
+            "codex_issue_memory.migrations.MIGRATION_LOCK_TIMEOUT_S", 0.3, create=True
+        ):
+            started = time.monotonic()
+            with self.assertRaises(MigrationError) as caught:
+                IssueMemoryStore.from_env().initialize()
+            elapsed = time.monotonic() - started
+        release()
+
+        self.assertLess(elapsed, 2.0)
+        self.assertIn("issue_memory.sqlite3.migrate.lock", str(caught.exception))
+        self.assertEqual(self.store.schema_state().current_version, 14)
+        self.assertEqual(self._backups(), [])
+        self._assert_rows_intact(pattern_id)
+
+    @unittest.skipIf(os.name != "posix", "the migration lock is POSIX flock")
+    def test_an_up_to_date_start_does_not_wait_for_the_migration_lock(self) -> None:
+        self.store.initialize()
+        release = self._hold_lock_for(3.0)
+
+        started = time.monotonic()
+        IssueMemoryStore.from_env().initialize()
+        elapsed = time.monotonic() - started
+        release()
+
+        self.assertLess(elapsed, 1.0)
+
+    def test_a_database_holding_only_the_ledger_is_not_backed_up(self) -> None:
+        db_path = self.store.settings.db_path
+        db_path.parent.mkdir(parents=True, exist_ok=True)
+        with sqlite3.connect(db_path) as conn:
+            MigrationRunner.ensure_schema_migrations_table(conn)
+        conn.close()
+
+        self.store.initialize()
+
+        self.assertEqual(self._backups(), [])
+        self.assertEqual(self.store.schema_state().current_version, 15)
+
+    def test_a_symlinked_db_path_resolves_to_the_file_sqlite_opens(self) -> None:
+        self._v14_with_rows()
+        real = self.store.settings.db_path
+        link = real.parent.parent / "elsewhere" / "im_link.sqlite3"
+        link.parent.mkdir()
+        link.symlink_to(real)
+        with mock.patch.dict(os.environ, {"ISSUE_MEMORY_DB_PATH": str(link)}):
+            linked = IssueMemoryStore.from_env()
+
+        self.assertEqual(linked.settings.db_path, real)
+        self.assertEqual(
+            BackupManager(linked.settings).source_fingerprint(),
+            BackupManager(self.store.settings).source_fingerprint(),
+        )
 
     @unittest.skipIf(os.name != "posix", "the migration lock is POSIX flock")
     def test_concurrent_starts_on_v14_take_one_backup_and_all_succeed(self) -> None:

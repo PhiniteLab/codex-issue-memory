@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import shutil
 import sys
 from pathlib import Path
 
@@ -131,5 +132,67 @@ def test_schema_version_sees_migrations_committed_while_another_process_holds_th
         assert payload["current_version"] == _latest()
         assert payload["pending"] == []
         assert {p.name for p in store_env.rglob("*") if p.name.startswith(live)} == names_before
+    finally:
+        holder.close()
+
+
+def _crash_left_copy(store_env: Path, target: Path, *, with_shm: bool) -> Path:
+    """A database whose v15 migrations live only in a ``-wal`` no process holds."""
+    store = IssueMemoryStore.from_env()
+    store.migrate(target_version=14)
+    holder = store.connect()
+    try:
+        holder.execute("BEGIN")
+        holder.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()
+        IssueMemoryStore.from_env().migrate()
+        target.mkdir(parents=True)
+        suffixes = ("", "-wal", "-shm") if with_shm else ("", "-wal")
+        for suffix in suffixes:
+            name = "issue_memory.sqlite3" + suffix
+            shutil.copyfile(store.settings.db_path.with_name(name), target / name)
+    finally:
+        holder.close()
+    return target / "issue_memory.sqlite3"
+
+
+@pytest.mark.parametrize("with_shm", [False, True], ids=["wal_only", "wal_and_shm"])
+def test_schema_version_on_a_crash_left_wal_reads_it_and_writes_nothing(
+    store_env: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    with_shm: bool,
+) -> None:
+    crashed = _crash_left_copy(store_env, store_env.parent / "crashed", with_shm=with_shm)
+    monkeypatch.setenv("ISSUE_MEMORY_DB_PATH", str(crashed))
+    before = _snapshot(crashed.parent)
+    dir_mtime = crashed.parent.stat().st_mtime_ns
+
+    payload = _run_schema_version(monkeypatch, capsys)
+
+    assert payload["current_version"] == _latest()
+    assert payload["pending"] == []
+    assert _snapshot(crashed.parent) == before
+    assert crashed.parent.stat().st_mtime_ns == dir_mtime
+
+
+def test_schema_version_through_a_symlinked_path_sees_the_live_wal(
+    store_env: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    store = IssueMemoryStore.from_env()
+    store.migrate(target_version=14)
+    holder = store.connect()
+    try:
+        holder.execute("BEGIN")
+        holder.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()
+        IssueMemoryStore.from_env().migrate()
+        link = store_env / "elsewhere" / "im_link.sqlite3"
+        link.parent.mkdir()
+        link.symlink_to(store.settings.db_path)
+        monkeypatch.setenv("ISSUE_MEMORY_DB_PATH", str(link))
+
+        payload = _run_schema_version(monkeypatch, capsys)
+
+        assert payload["current_version"] == _latest()
+        assert payload["pending"] == []
     finally:
         holder.close()

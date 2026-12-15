@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from contextlib import closing
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from hashlib import sha256
@@ -11,12 +12,21 @@ import shutil
 import sqlite3
 from typing import Any
 
-from .migrations import inspect_schema
+from .migrations import inspect_schema, migration_lock
 from .security import restrict_permissions
 from .settings import Settings
 
-# The names ``create_backup`` writes; ``_prune`` never deletes a file not named so.
-_BACKUP_NAME = re.compile(r"issue_memory_\d{8}_\d{6}(?:_\d{6})?\.sqlite3")
+# The names ``create_backup`` writes (older releases wrote no microseconds);
+# ``_prune`` never deletes a file not named so.
+_BACKUP_NAME = re.compile(r"issue_memory_(\d{8})_(\d{6})(?:_(\d{6}))?\.sqlite3")
+
+
+def _stamp_key(path: Path) -> tuple[str, str, str]:
+    """Sort key: the UTC timestamp in a backup's name (the mtime can be skewed)."""
+    match = _BACKUP_NAME.fullmatch(path.name)
+    if match is None:
+        return ("", "", "")
+    return (match.group(1), match.group(2), match.group(3) or "000000")
 
 
 def _same_file(path: Path, other: Path) -> bool:
@@ -67,12 +77,13 @@ class BackupManager:
 
     def _load_manifest(self, sqlite_path: Path) -> dict[str, Any] | None:
         manifest_path = self._manifest_path(sqlite_path)
-        if not manifest_path.exists():
+        if not manifest_path.is_file():
             return None
         try:
-            return json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (TypeError, ValueError, json.JSONDecodeError):
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        except (OSError, TypeError, ValueError):
             return None
+        return manifest if isinstance(manifest, dict) else None
 
     def _write_manifest(
         self,
@@ -92,7 +103,8 @@ class BackupManager:
         }
         if pre_migration is not None:
             manifest["pre_migration"] = pre_migration
-        with sqlite3.connect(sqlite_path) as manifest_conn:
+        # Closed here, so SQLite removes the -wal/-shm files the read creates.
+        with closing(sqlite3.connect(sqlite_path)) as manifest_conn:
             manifest_conn.row_factory = sqlite3.Row
             manifest["schema"] = inspect_schema(manifest_conn)
         manifest_path = self._manifest_path(sqlite_path)
@@ -126,8 +138,12 @@ class BackupManager:
         return None
 
     def create_backup(
-        self, *, pre_migration: dict[str, Any] | None = None
+        self,
+        *,
+        pre_migration: dict[str, Any] | None = None,
+        protect: tuple[Path, ...] = (),
     ) -> BackupResult:
+        """Back up the live database; pruning never deletes a path in ``protect``."""
         self.settings.ensure_dirs()
         if not self.settings.db_path.exists():
             raise FileNotFoundError(f"Database not found: {self.settings.db_path}")
@@ -168,13 +184,13 @@ class BackupManager:
         self._prune(
             self.settings.backup_dir,
             keep=self.settings.local_backup_keep,
-            protect=self.settings.db_path,
+            protect=(self.settings.db_path, local_path, *protect),
         )
-        if self.settings.windows_backup_target:
+        if self.settings.windows_backup_target and mirror_path is not None:
             self._prune(
                 self.settings.windows_backup_target,
                 keep=self.settings.mirror_backup_keep,
-                protect=self.settings.db_path,
+                protect=(self.settings.db_path, mirror_path, *protect),
             )
 
         return BackupResult(
@@ -188,7 +204,11 @@ class BackupManager:
     def list_backups(self, *, limit: int = 20) -> list[dict[str, Any]]:
         self.settings.ensure_dirs()
         backups = sorted(
-            self.settings.backup_dir.glob("issue_memory_*.sqlite3"),
+            (
+                path
+                for path in self.settings.backup_dir.glob("issue_memory_*.sqlite3")
+                if path.is_file()
+            ),
             key=lambda path: path.stat().st_mtime,
             reverse=True,
         )
@@ -231,39 +251,56 @@ class BackupManager:
     def restore_backup(
         self, backup_path: str | Path, *, create_safety_backup: bool = True
     ) -> dict[str, Any]:
+        """Replace the live database with a verified backup.
+
+        Nothing is replaced unless the source exists, its manifest checksum matches,
+        and it opens as a SQLite database that passes ``quick_check`` and holds a
+        table. The source is opened read-only before the safety backup, and the
+        safety backup's prune never deletes it. The restore holds the migration
+        lock, so it cannot interleave with an upgrade of the same database.
+        """
         self.settings.ensure_dirs()
         sqlite_path = Path(backup_path).expanduser()
         if sqlite_path.suffix.lower() == ".json":
             sqlite_path = sqlite_path.with_suffix(".sqlite3")
-        if not sqlite_path.exists():
+        if not sqlite_path.is_file():
             raise FileNotFoundError(f"Backup not found: {sqlite_path}")
 
         verification = self.verify_backup(sqlite_path)
         if not verification["verified"]:
             raise ValueError(f"Backup manifest verification failed for {sqlite_path}")
 
+        db_path = self.settings.db_path
+        db_path.parent.mkdir(parents=True, exist_ok=True)
         safety_backup: BackupResult | None = None
-        if create_safety_backup and self.settings.db_path.exists():
-            safety_backup = self.create_backup()
-
-        self.settings.db_path.parent.mkdir(parents=True, exist_ok=True)
-        created = not self.settings.db_path.exists()
-        src_conn = sqlite3.connect(sqlite_path, timeout=30.0)
-        try:
-            dst_conn = sqlite3.connect(self.settings.db_path, timeout=30.0)
-            if created:
-                restrict_permissions(self.settings.db_path, 0o600)
+        with migration_lock(db_path):
+            # mode=ro: a source that vanished fails here instead of being created
+            # as an empty database; immutable=1: a backup file is never written
+            # while it is read, and the read creates no -wal/-shm beside it.
+            src_conn = sqlite3.connect(
+                f"{sqlite_path.resolve().as_uri()}?mode=ro&immutable=1",
+                uri=True,
+                timeout=30.0,
+            )
             try:
-                src_conn.backup(dst_conn)
-                dst_conn.commit()
+                self._check_restore_source(src_conn, sqlite_path)
+                if create_safety_backup and db_path.exists():
+                    safety_backup = self.create_backup(protect=(sqlite_path,))
+                created = not db_path.exists()
+                dst_conn = sqlite3.connect(db_path, timeout=30.0)
+                if created:
+                    restrict_permissions(db_path, 0o600)
+                try:
+                    src_conn.backup(dst_conn)
+                    dst_conn.commit()
+                finally:
+                    dst_conn.close()
             finally:
-                dst_conn.close()
-        finally:
-            src_conn.close()
+                src_conn.close()
 
-        with sqlite3.connect(self.settings.db_path) as conn:
-            conn.row_factory = sqlite3.Row
-            schema = inspect_schema(conn)
+            with closing(sqlite3.connect(db_path)) as conn:
+                conn.row_factory = sqlite3.Row
+                schema = inspect_schema(conn)
 
         return {
             "status": "ok",
@@ -275,31 +312,72 @@ class BackupManager:
         }
 
     @staticmethod
-    def _prune(directory: Path, *, keep: int, protect: Path) -> None:
-        """Delete all but the newest ``keep`` backups this manager wrote in ``directory``.
+    def _check_restore_source(conn: sqlite3.Connection, sqlite_path: Path) -> None:
+        try:
+            check = conn.execute("PRAGMA quick_check").fetchone()
+            tables = conn.execute(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'"
+            ).fetchone()[0]
+        except sqlite3.DatabaseError as exc:
+            raise ValueError(
+                f"Backup {sqlite_path} is not a readable SQLite database ({exc}); "
+                "the live database was not changed"
+            ) from exc
+        if check is None or check[0] != "ok" or not tables:
+            raise ValueError(
+                f"Backup {sqlite_path} is not a usable database (quick_check "
+                f"{check[0] if check else None!r}, {tables} tables); the live "
+                "database was not changed"
+            )
 
-        Only files named as ``create_backup`` names them are candidates, and the live
-        database ``protect`` never is, even when it sits in ``directory`` under such a
-        name; its ``-wal``/``-shm`` files never match the name.
+    def _is_own_backup(self, sqlite_path: Path) -> bool:
+        """True if ``sqlite_path`` is a backup this manager wrote of this database.
+
+        The manifest beside it must be a JSON object written for exactly this file
+        (``local_path`` names it, ``bytes`` is its size) and for this database
+        (``source_db``, resolved, as older releases stored it unresolved).
         """
-        sqlite_files = sorted(
-            (
-                path
-                for path in directory.glob("issue_memory_*.sqlite3")
-                if _BACKUP_NAME.fullmatch(path.name) and not _same_file(path, protect)
-            ),
-            key=lambda p: p.stat().st_mtime,
-            reverse=True,
+        manifest = self._load_manifest(sqlite_path)
+        if manifest is None:
+            return False
+        source_db = manifest.get("source_db")
+        return (
+            isinstance(source_db, str)
+            and os.path.realpath(source_db) == str(self.settings.db_path)
+            and Path(str(manifest.get("local_path", ""))).name == sqlite_path.name
+            and manifest.get("bytes") == sqlite_path.stat().st_size
         )
-        for old_file in sqlite_files[keep:]:
-            json_path = old_file.with_suffix(".json")
+
+    def _prune(self, directory: Path, *, keep: int, protect: tuple[Path, ...]) -> None:
+        """Delete all but the newest ``keep`` backups of this database in ``directory``.
+
+        Candidates are regular files named as ``create_backup`` names them that
+        ``_is_own_backup`` accepts; anything else (another database's backups, a
+        user's file, a symlink, a file without a valid manifest) is never deleted.
+        Age is the timestamp in the name. A path in ``protect`` (the live database,
+        the backup just written, a restore source) counts toward ``keep`` but is
+        never deleted. A pruned backup's manifest and ``-wal``/``-shm`` go with it.
+        """
+        own: list[Path] = []
+        for path in directory.glob("issue_memory_*.sqlite3"):
             try:
-                old_file.unlink(missing_ok=True)
-            except TypeError:
-                if old_file.exists():
-                    old_file.unlink()
-            try:
-                json_path.unlink(missing_ok=True)
-            except TypeError:
-                if json_path.exists():
-                    json_path.unlink()
+                if (
+                    _BACKUP_NAME.fullmatch(path.name)
+                    and not path.is_symlink()
+                    and path.is_file()
+                    and self._is_own_backup(path)
+                ):
+                    own.append(path)
+            except OSError:
+                continue  # removed meanwhile (a concurrent prune) or unreadable
+        own.sort(key=_stamp_key, reverse=True)
+        for old_file in own[keep:]:
+            if any(_same_file(old_file, protected) for protected in protect):
+                continue
+            for path in (
+                old_file,
+                old_file.with_suffix(".json"),
+                old_file.with_name(old_file.name + "-wal"),
+                old_file.with_name(old_file.name + "-shm"),
+            ):
+                path.unlink(missing_ok=True)

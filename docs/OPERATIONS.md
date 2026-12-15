@@ -68,7 +68,13 @@ issue-memory-maint verify-backup /path/to/issue_memory_YYYYMMDD_HHMMSS_microseco
 issue-memory-maint restore-backup /path/to/issue_memory_YYYYMMDD_HHMMSS_microseconds.sqlite3
 ```
 
-By default, restore creates a safety backup of the current live database before replacing it.
+Restore refuses a backup whose manifest checksum does not match, or that is not a
+readable SQLite database holding at least one table; it then leaves the live
+database unchanged. By default, restore creates a safety backup of the current
+live database before replacing it; that backup's prune never deletes the backup
+being restored. Restore holds the same `<database>.migrate.lock` as a schema
+upgrade, so it waits (at most 30 seconds) for an upgrade in progress. Stop every
+running MCP server first.
 
 To disable that extra safety snapshot explicitly:
 
@@ -84,6 +90,12 @@ Each backup run creates:
 - a sibling JSON manifest containing creation time, source DB path, digest, size, and host information
 
 If `ISSUE_MEMORY_WINDOWS_BACKUP_TARGET` is set, the snapshot and manifest are mirrored there as well.
+
+Each backup run then prunes the backup directory (and the mirror) to the newest
+`ISSUE_MEMORY_LOCAL_BACKUP_KEEP` (mirror: `ISSUE_MEMORY_MIRROR_BACKUP_KEEP`)
+backups of the same database, ordered by the timestamp in the name. Only files
+with a manifest written for that file and that database are pruned; other files
+in the directory, and other databases' backups in a shared directory, are kept.
 
 ## Metrics and dashboards
 

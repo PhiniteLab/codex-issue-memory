@@ -113,9 +113,15 @@ class Settings:
                 Path.home() / ".local" / "share" / "codex-issue-memory",
             )
         ).expanduser()
+        # Resolved: SQLite follows a symlinked database and keeps its -wal/-shm
+        # beside the target, so the lock file and every -wal lookup use that path.
         db_path = Path(
-            os.environ.get("ISSUE_MEMORY_DB_PATH", home / "issue_memory.sqlite3")
-        ).expanduser()
+            os.path.realpath(
+                Path(
+                    os.environ.get("ISSUE_MEMORY_DB_PATH", home / "issue_memory.sqlite3")
+                ).expanduser()
+            )
+        )
         state_dir = Path(
             os.environ.get(
                 "ISSUE_MEMORY_STATE_DIR",

@@ -4,7 +4,9 @@ import os
 import tempfile
 from pathlib import Path
 import unittest
+from unittest import mock
 
+from codex_issue_memory.migrations import MigrationRunner
 from codex_issue_memory.storage import IssueMemoryStore
 
 
@@ -158,6 +160,28 @@ class MigrationTests(unittest.TestCase):
         self.assertIsNotNone(cleanup_meta)
         assert cleanup_meta is not None
         self.assertEqual(cleanup_meta["value"], "dropped")
+
+
+    def test_a_migration_and_its_ledger_row_commit_together(self) -> None:
+        self.store.migrate(target_version=14)
+        # Fail between the 015 script and its ledger row.
+        with mock.patch.object(
+            MigrationRunner, "_utc_now_iso", side_effect=RuntimeError("interrupted")
+        ), self.assertRaises(RuntimeError):
+            self.store.initialize()
+
+        with self.store.managed_connection() as conn:
+            tables = {
+                row["name"]
+                for row in conn.execute(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'"
+                ).fetchall()
+            }
+        self.assertNotIn("experiment_runs", tables)
+        self.assertEqual(self.store.schema_state().current_version, 14)
+
+        self.store.initialize()
+        self.assertEqual(self.store.schema_state().current_version, 15)
 
 
 if __name__ == "__main__":

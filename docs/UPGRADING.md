@@ -23,7 +23,8 @@ restore a backup.
 
 `issue-memory-maint schema-version` is a read-only check. It opens the database
 read-only (`mode=ro`), runs no migration, takes no backup and creates no file or
-directory, not even when the database does not exist. It prints:
+directory beside the database, not even when the database does not exist (a
+temporary copy, described below, is removed before it returns). It prints:
 
 ```json
 {
@@ -42,16 +43,29 @@ directory, not even when the database does not exist. It prints:
 - `exists`: whether the database file exists.
 
 Run `issue-memory-maint init-db` (or `migrate-v2`) to apply the pending
-migrations. When another process has the database open, the check reads through
-that process's WAL file, so it sees every committed migration.
+migrations. A database path that is a symlink is resolved first, so the check
+reads the file SQLite actually uses.
+
+When a `-wal` file sits next to the database (a server has it open, or a crash
+left committed transactions in it), the check copies the database and its `-wal`
+file into a private temporary directory and reads the copy, so it sees every
+committed migration and creates or changes no file next to the database. Only
+when a process keeps writing to the database during three copy attempts does the
+check read the live database instead; SQLite may then update the `-shm` index
+file of that live WAL database (never its data).
 
 Processes that start at the same time on one database (several MCP servers, or a
-server and a maintenance command) take turns: the check, the backup and the
-migrations run under an exclusive lock on `<database>.migrate.lock` next to the
-database file, and each process re-reads the schema version once it holds the
-lock. The lock file stays in place; do not delete it while a process is running.
-The lock uses POSIX `flock`; on Windows there is no such lock, so start one
-process first and let it finish the upgrade.
+server and a maintenance command) take turns: when a migration is pending, the
+backup and the migrations run under an exclusive lock on
+`<database>.migrate.lock` next to the (resolved) database file, and each process
+re-reads the schema version once it holds the lock. A database with nothing
+pending is opened without taking the lock. A process waits at most 30 seconds
+for the lock; then it fails with an error that names the lock file and leaves the
+database unchanged (for example when the holder is stopped with Ctrl-Z). Each
+migration and its `schema_migrations` row are committed in one transaction.
+`restore-backup` takes the same lock. The lock file stays in place; do not delete
+it while a process is running. The lock uses POSIX `flock`; on Windows there is
+no such lock, so start one process first and let it finish the upgrade.
 
 ## The automatic pre-migration backup
 
@@ -73,11 +87,15 @@ it instead of writing another one. A file that changed in any byte (including a
 WAL checkpoint) counts as a new state and gets a new backup.
 
 Routine backups prune the backup directory to the newest
-`ISSUE_MEMORY_LOCAL_BACKUP_KEEP` files (default 30), and the pre-migration
-snapshot is pruned like any other. Copy it somewhere else if you may need it
-later. The prune deletes only files named `issue_memory_<UTC timestamp>.sqlite3`
-(and their `.json` manifests), and never the live database, even when the backup
-directory is the database's own directory.
+`ISSUE_MEMORY_LOCAL_BACKUP_KEEP` backups of the same database (default 30), and
+the pre-migration snapshot is pruned like any other. Copy it somewhere else if
+you may need it later. The prune deletes only backups this tool wrote of this
+database: a file named `issue_memory_<UTC timestamp>.sqlite3` whose `.json`
+manifest names that file, its size and this database (together with the
+manifest and any `-wal`/`-shm` file left beside it). Age is the timestamp in the
+name, not the file's modification time. It never deletes the live database, the
+backup it has just written, the backup being restored, a symlink, a file without
+such a manifest, or another database's backups in a shared backup directory.
 
 `ISSUE_MEMORY_LOCAL_BACKUP_KEEP` must be 1 or more for an upgrade: with 0 no
 backup could be kept, so the upgrade is aborted with an error that names the
@@ -95,16 +113,24 @@ issue-memory-maint list-backups
 1. Stop every running issue-memory MCP server.
 2. Reinstall the release you upgraded from. This step is required: if a release
    with migration 015 opens the restored database, it upgrades it to v15 again.
-3. Check and restore the pre-migration backup:
+3. Copy the pre-migration backup and its `.json` manifest to a directory
+   outside the backup directory, then check and restore the copy:
 
    ```bash
-   issue-memory-maint verify-backup /path/to/issue_memory_<timestamp>.sqlite3
-   issue-memory-maint restore-backup /path/to/issue_memory_<timestamp>.sqlite3
+   mkdir -p ~/issue-memory-rollback
+   cp /path/to/backups/issue_memory_<timestamp>.sqlite3 /path/to/backups/issue_memory_<timestamp>.json ~/issue-memory-rollback/
+   issue-memory-maint verify-backup ~/issue-memory-rollback/issue_memory_<timestamp>.sqlite3
+   issue-memory-maint restore-backup ~/issue-memory-rollback/issue_memory_<timestamp>.sqlite3
    ```
 
-   `restore-backup` refuses a file whose manifest checksum does not match. It
-   first takes a safety backup of the current (v15) database, unless you pass
-   `--no-safety-backup`.
+   `restore-backup` first takes a safety backup of the current (v15) database,
+   unless you pass `--no-safety-backup`. In releases before this one, that
+   safety backup's prune could delete the restore source when it was the oldest
+   backup in a full backup directory, and the restore then replaced the live
+   database with an empty one; a source outside the backup directory is never
+   pruned. This release refuses a file whose manifest checksum does not match or
+   that is not a readable SQLite database with tables, never prunes the restore
+   source, and changes nothing in the live database when it refuses.
 4. With the old release installed, run `issue-memory-maint schema-version` and
    confirm `current_version` is 14. The old release has no migration pending on
    a v14 database, so the command leaves it at v14. To check without opening

@@ -90,13 +90,42 @@ class ShadowWriteTimeoutTests(unittest.TestCase):
             actual = on_app.issue_match(**QUERY)
             elapsed = time.perf_counter() - started
 
-        self.assertLess(elapsed, 1.0)
+        self.assertLess(elapsed, 0.5)
         self.assertEqual(actual, expected)
         self.assertEqual(len(logs.output), 1)
         self.assertIn("database is locked", logs.output[0])
         with on_app.store.managed_connection() as conn:
             rows = conn.execute("SELECT COUNT(*) FROM rl_policy_decisions").fetchone()[0]
         self.assertEqual(rows, 0)
+
+    def test_shadow_insert_under_a_reader_blocking_lock_returns_fast(self) -> None:
+        # A holder in exclusive locking mode blocks even the journal-mode switch a
+        # new connection runs first, so the short wait must already apply there.
+        expected = self._make_app(shadow=False).issue_match(**QUERY)
+        on_app = self._make_app(shadow=True)
+        original = IssueMemoryStore.insert_rl_policy_decision
+
+        def insert_while_exclusive(store: IssueMemoryStore, **kwargs: Any) -> Any:
+            blocker = sqlite3.connect(store.settings.db_path, timeout=0)
+            blocker.execute("PRAGMA locking_mode = EXCLUSIVE")
+            blocker.execute("BEGIN IMMEDIATE")
+            blocker.execute("SELECT COUNT(*) FROM schema_migrations").fetchone()
+            try:
+                return original(store, **kwargs)
+            finally:
+                blocker.rollback()
+                blocker.close()
+
+        with mock.patch.object(
+            IssueMemoryStore, "insert_rl_policy_decision", insert_while_exclusive
+        ), self.assertLogs("codex_issue_memory.rl_shadow", level="WARNING") as logs:
+            started = time.perf_counter()
+            actual = on_app.issue_match(**QUERY)
+            elapsed = time.perf_counter() - started
+
+        self.assertLess(elapsed, 0.5)
+        self.assertEqual(actual, expected)
+        self.assertEqual(len(logs.output), 1)
 
 
 if __name__ == "__main__":

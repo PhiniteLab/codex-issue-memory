@@ -1,13 +1,25 @@
 from __future__ import annotations
 
+from contextlib import contextmanager
 from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from hashlib import sha256
 from importlib import resources
+import os
 from pathlib import Path
 import re
+import shutil
 import sqlite3
-from typing import Any
+import tempfile
+import time
+from typing import Any, Iterator
+
+try:
+    import fcntl
+except ImportError:  # Windows: no cross-process migration lock (docs/UPGRADING.md)
+    fcntl = None  # type: ignore[assignment]
+
+from .security import restrict_permissions
 
 MIGRATION_NAME_RE = re.compile(
     r"^(?P<version>\d{3})_(?P<name>[a-z0-9_]+)\.sql$", re.IGNORECASE
@@ -20,6 +32,44 @@ class MigrationError(RuntimeError):
 
 class PreMigrationBackupError(MigrationError):
     """Raised when the backup taken before a schema upgrade fails; no migration ran."""
+
+
+# How long a start, ``migrate`` or ``restore-backup`` waits for another process's
+# migration lock before it gives up with a MigrationError.
+MIGRATION_LOCK_TIMEOUT_S = 30.0
+
+
+@contextmanager
+def migration_lock(db_path: Path) -> Iterator[None]:
+    """Hold an exclusive lock on ``<db_path>.migrate.lock`` across processes.
+
+    Serializes check+backup+migrate and restores of one database. The wait is
+    bounded by ``MIGRATION_LOCK_TIMEOUT_S``; then a MigrationError names the lock
+    file. POSIX ``flock``; a no-op where ``fcntl`` is missing (Windows). Closing
+    the file releases the lock. ``db_path`` is the resolved path SQLite opens.
+    """
+    lock_path = db_path.with_name(db_path.name + ".migrate.lock")
+    created = not lock_path.exists()
+    with open(lock_path, "a+b") as lock_file:
+        if created:
+            restrict_permissions(lock_path, 0o600)
+        if fcntl is not None:
+            deadline = time.monotonic() + MIGRATION_LOCK_TIMEOUT_S
+            while True:
+                try:
+                    fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+                    break
+                except BlockingIOError:
+                    if time.monotonic() >= deadline:
+                        raise MigrationError(
+                            f"Gave up after {MIGRATION_LOCK_TIMEOUT_S:g} s waiting for "
+                            f"the migration lock {lock_path}: another process is "
+                            "upgrading or restoring this database, or is stopped while "
+                            "holding the lock. Let it finish (or stop it) and try again; "
+                            "the database was not changed by this attempt."
+                        ) from None
+                    time.sleep(0.05)
+        yield
 
 
 @dataclass(frozen=True, slots=True)
@@ -115,40 +165,60 @@ class MigrationRunner:
             migrations=applied,
         )
 
+    def pending(
+        self, conn: sqlite3.Connection, *, target_version: int | None = None
+    ) -> list[MigrationAsset]:
+        """Packaged migrations not in the ledger, up to ``target_version``; read-only."""
+        applied = {
+            int(row["version"])
+            for row in self.applied_migrations(conn, create_if_missing=False)
+        }
+        return [
+            migration
+            for migration in self.list_migrations()
+            if migration.version not in applied
+            and (target_version is None or migration.version <= target_version)
+        ]
+
+    def check_applied(self, conn: sqlite3.Connection) -> None:
+        """Raise MigrationError if an applied migration differs from the package's."""
+        packaged = {migration.version: migration for migration in self.list_migrations()}
+        for row in self.applied_migrations(conn, create_if_missing=False):
+            migration = packaged.get(int(row["version"]))
+            if migration is not None and str(row["checksum"]) != migration.checksum:
+                raise MigrationError(
+                    f"Migration checksum mismatch for version {migration.version}: "
+                    f"database has {row['checksum']}, package has {migration.checksum}"
+                )
+
     def apply_all(
         self, conn: sqlite3.Connection, *, target_version: int | None = None
     ) -> list[MigrationAsset]:
         self.ensure_schema_migrations_table(conn)
-        migrations = self.list_migrations()
-        applied_rows = self.applied_migrations(conn)
-        applied_by_version = {int(row["version"]): row for row in applied_rows}
-
+        self.check_applied(conn)
         executed: list[MigrationAsset] = []
-        for migration in migrations:
-            if target_version is not None and migration.version > target_version:
-                break
-
-            existing = applied_by_version.get(migration.version)
-            if existing is not None:
-                if str(existing["checksum"]) != migration.checksum:
-                    raise MigrationError(
-                        f"Migration checksum mismatch for version {migration.version}: "
-                        f"database has {existing['checksum']}, package has {migration.checksum}"
-                    )
-                continue
-
-            conn.executescript(migration.sql)
-            conn.execute(
-                "INSERT INTO schema_migrations(version, name, checksum, applied_at) VALUES (?, ?, ?, ?)",
-                (
-                    migration.version,
-                    migration.name,
-                    migration.checksum,
-                    self._utc_now_iso(),
-                ),
-            )
+        for migration in self.pending(conn, target_version=target_version):
+            # The script and its ledger row commit as one transaction, so an
+            # interruption (or a restore) between them cannot leave the ledger
+            # naming a migration whose tables are missing. ``executescript`` runs
+            # in autocommit mode unless the script opens a transaction itself.
+            try:
+                conn.executescript(f"BEGIN IMMEDIATE;\n{migration.sql}")
+                conn.execute(
+                    "INSERT INTO schema_migrations(version, name, checksum, applied_at) "
+                    "VALUES (?, ?, ?, ?)",
+                    (
+                        migration.version,
+                        migration.name,
+                        migration.checksum,
+                        self._utc_now_iso(),
+                    ),
+                )
+                conn.commit()
+            except BaseException:
+                conn.rollback()
+                raise
             executed.append(migration)
-
         return executed
 
     @staticmethod
@@ -161,32 +231,74 @@ def inspect_schema(conn: sqlite3.Connection) -> dict[str, Any]:
     return MigrationRunner().schema_state(conn).to_dict()
 
 
+def _file_state(path: Path) -> tuple[int, int, int] | None:
+    try:
+        info = path.stat()
+    except FileNotFoundError:
+        return None
+    return (info.st_ino, info.st_size, info.st_mtime_ns)
+
+
+def _applied_versions(uri: str) -> set[int]:
+    conn = sqlite3.connect(uri, uri=True)
+    try:
+        conn.row_factory = sqlite3.Row
+        applied = MigrationRunner().applied_migrations(conn, create_if_missing=False)
+    finally:
+        conn.close()
+    return {int(row["version"]) for row in applied}
+
+
+def _applied_versions_from_copy(db_path: Path, wal_path: Path) -> set[int] | None:
+    """Read the ledger from a private copy of the database and its ``-wal`` file.
+
+    The copy is opened in a temporary directory, so SQLite builds its ``-shm`` index
+    there and nothing beside ``db_path`` is created or changed. Returns None when a
+    writer kept changing either file during three copy attempts.
+    """
+    for _attempt in range(3):
+        before = (_file_state(db_path), _file_state(wal_path))
+        with tempfile.TemporaryDirectory(prefix="issue-memory-schema-") as tmp:
+            copy = Path(tmp) / db_path.name
+            shutil.copyfile(db_path, copy)
+            try:
+                shutil.copyfile(wal_path, copy.with_name(copy.name + "-wal"))
+            except FileNotFoundError:
+                pass  # checkpointed and removed since the check; the state test decides
+            if (_file_state(db_path), _file_state(wal_path)) == before:
+                return _applied_versions(f"{copy.as_uri()}?mode=ro")
+    return None
+
+
 def read_schema_status(db_path: Path) -> dict[str, Any]:
     """Report the schema version of ``db_path`` without changing anything.
 
-    The file is opened read-only (``mode=ro``); a missing file is reported as
-    ``exists: false`` and is not created. No migration and no backup runs.
-    Without a ``-wal`` file no process holds uncommitted WAL content, so the
-    file is also opened ``immutable=1``: a read-only open of a WAL database
-    would otherwise create ``-wal``/``-shm`` files it cannot remove. With a
-    ``-wal`` file (a process has the database open) the read goes through
-    that process's WAL so it sees every committed migration.
+    The path is resolved first, so a symlinked database is read where SQLite keeps
+    its ``-wal`` file. A missing file is reported as ``exists: false`` and is not
+    created. No migration and no backup runs. Without a ``-wal`` file the database
+    is opened ``mode=ro&immutable=1``. With one (a running server, or a crash that
+    left committed transactions in it) a private copy of both files is read, so
+    the answer includes every committed migration and no ``-shm`` file is created
+    or rewritten. Only when a writer keeps changing the files during the copy is
+    the live database opened ``mode=ro``, through which SQLite may update the
+    ``-shm`` index of that live WAL (never the data). Call it from a process that
+    holds no connection to ``db_path``: closing the copy's file descriptors would
+    release that connection's POSIX locks.
     """
-    runner = MigrationRunner()
-    available = runner.list_migrations()
+    db_path = Path(os.path.realpath(db_path))
+    available = MigrationRunner().list_migrations()
     applied_versions: set[int] = set()
     exists = db_path.is_file()
     if exists:
-        query = "mode=ro"
-        if not db_path.with_name(db_path.name + "-wal").exists():
-            query += "&immutable=1"
-        conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?{query}", uri=True)
-        try:
-            conn.row_factory = sqlite3.Row
-            applied = runner.applied_migrations(conn, create_if_missing=False)
-        finally:
-            conn.close()
-        applied_versions = {int(row["version"]) for row in applied}
+        uri = db_path.as_uri()
+        wal_path = db_path.with_name(db_path.name + "-wal")
+        if not wal_path.exists():
+            applied_versions = _applied_versions(f"{uri}?mode=ro&immutable=1")
+        else:
+            copied = _applied_versions_from_copy(db_path, wal_path)
+            applied_versions = (
+                copied if copied is not None else _applied_versions(f"{uri}?mode=ro")
+            )
     return {
         "current_version": max(applied_versions, default=0),
         "latest_available": available[-1].version,
