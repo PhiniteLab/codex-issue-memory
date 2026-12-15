@@ -51,6 +51,8 @@ Second release of `codex-issue-memory` focused on documentation overhaul, safety
 
 ## Validation
 
+Recorded at the time of this release (the run logs were not kept):
+
 - `python -m pytest -q` → `132 passed`
 - `python -m codex_issue_memory.maintenance smoke` → `passed`
 - `python -m codex_issue_memory.maintenance e2e-mcp-reuse-harness --json` → `passed`
@@ -92,7 +94,7 @@ Initial public release of `codex-issue-memory`.
 
 ## Validation
 
-Verified in the repository:
+Recorded at the time of this release (the run logs were not kept):
 
 - `./.venv/bin/python -m pytest -q` → `113 passed`
 - `./.venv/bin/python -m codex_issue_memory.maintenance smoke` → `passed`
