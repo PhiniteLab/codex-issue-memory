@@ -20,6 +20,7 @@ import pytest
 
 REPO = Path(__file__).resolve().parents[1]
 TAG = "# codex-issue-memory backup"
+DATA_MARKER = ".codex-issue-memory-data"
 BEGIN, A_BEGIN = "# >>> codex-issue-memory >>>", "<!-- >>> codex-issue-memory >>> -->"
 USER_CONFIG = '# mine\nmodel = "gpt-5"\n\n[mcp_servers.other]\ncommand = "x"\n'
 USER_AGENTS = "# My global instructions\n\nBe terse.\n"
@@ -176,7 +177,7 @@ def test_dry_run_writes_nothing_and_lists_the_actions(w: World) -> None:
     planned = [line for line in result.stdout.splitlines() if line.startswith("[dry-run] would")]
     text = "\n".join(planned)
     for needle in (str(w.install), str(w.data), "rsync", "venv", "install.env", "init-db",
-                   "config.toml", "AGENTS.md", "crontab"):  # fmt: skip
+                   "config.toml", "AGENTS.md", "crontab", DATA_MARKER):  # fmt: skip
         assert needle in text, needle
     assert "nothing was written" in result.stdout
 
@@ -338,8 +339,9 @@ def test_uninstall_restores_the_user_files_and_keeps_the_data(w: World) -> None:
 
 def test_uninstall_purge_data_removes_data_state_and_backups(w: World) -> None:
     assert w.install_cmd().returncode == 0
-    assert w.uninstall_cmd("--purge-data").returncode == 0
-    assert not w.data.exists() and not w.state.exists() and not w.install.exists()
+    result = w.uninstall_cmd("--purge-data")
+    assert result.returncode == 0, result.stderr
+    assert not w.data.exists() and not w.state.exists() and not w.backups.exists() and not w.install.exists()
     assert w.home.exists()
 
 
@@ -376,6 +378,216 @@ def test_uninstall_refuses_dangerous_purge_targets(w: World) -> None:
     assert w.install_cmd().returncode == 0
     result = w.uninstall_cmd("--purge-data", DATA_ROOT=str(w.home))
     assert result.returncode == 1 and w.home.exists()
+
+
+# --------------------------------------------------------------------- data-root ownership
+
+
+def foreign_dir(w: World, name: str = "foreign") -> Path:
+    """A non-empty directory that install.sh never created."""
+    path = w.world / name
+    path.mkdir(parents=True)
+    (path / "precious.txt").write_text("not ours")
+    (path / "sub").mkdir()
+    (path / "sub" / "deep.txt").write_text("also not ours")
+    return path
+
+
+def test_install_writes_the_ownership_marker_into_all_three_roots(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    for root in (w.data, w.state, w.backups):
+        assert (root / DATA_MARKER).is_file(), root
+
+
+def test_install_over_existing_roots_marks_them_too(w: World) -> None:
+    for root in (w.data, w.state):
+        root.mkdir(parents=True)
+    assert w.install_cmd().returncode == 0
+    assert (w.data / DATA_MARKER).is_file() and (w.state / DATA_MARKER).is_file()
+
+
+def test_purge_data_leaves_an_unmarked_data_root_alone(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    foreign = foreign_dir(w)
+    before = sha_tree(foreign)
+    result = w.uninstall_cmd("--purge-data", DATA_ROOT=str(foreign))
+    assert result.returncode == 1
+    assert sha_tree(foreign) == before
+    assert str(foreign) in result.stderr and DATA_MARKER in result.stderr
+    assert not w.state.exists() and not w.backups.exists()  # the roots that are ours still go
+    assert not w.install.exists()
+
+
+def test_purge_data_refuses_legacy_roots_and_says_how_to_mark_them(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    for root in (w.data, w.state, w.backups):
+        (root / DATA_MARKER).unlink()  # what an install made before the marker looks like
+    before = w.everything()
+    result = w.uninstall_cmd("--purge-data")
+    assert result.returncode == 1
+    for root in (w.data, w.state, w.backups):
+        assert f'touch "{root}/{DATA_MARKER}"' in result.stderr, root
+    assert (w.data / "issue_memory.sqlite3").is_file() and w.state.is_dir()
+    after = w.everything()
+    assert {k: v for k, v in after.items() if not k.startswith("install root")} == {
+        k: v for k, v in before.items() if not k.startswith("install root")
+    }
+    # After the hinted `touch` the purge goes through (the install root is already gone,
+    # so the script is run from the source bundle).
+    for root in (w.data, w.state, w.backups):
+        (root / DATA_MARKER).touch()
+    assert w.run("uninstall.sh", ("--purge-data",)).returncode == 0
+    assert not w.data.exists() and not w.state.exists()
+
+
+def test_purge_data_refuses_a_symlinked_root_and_leaves_the_target(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    target = foreign_dir(w)
+    (target / DATA_MARKER).write_text("marked, so only the link check can stop the purge")
+    link = w.world / "data-link"
+    link.symlink_to(target, target_is_directory=True)
+    before = sha_tree(target)
+    result = w.uninstall_cmd("--purge-data", DATA_ROOT=str(link))
+    assert result.returncode == 1
+    assert link.is_symlink() and sha_tree(target) == before
+    assert "symbolic link" in result.stderr and str(link) in result.stderr
+    slashed = w.run("uninstall.sh", ("--purge-data",), extra={"DATA_ROOT": f"{link}/"})  # a trailing slash follows the link
+    assert slashed.returncode == 1 and link.is_symlink() and sha_tree(target) == before
+
+
+def test_purge_data_refuses_a_root_that_contains_the_install_root(w: World) -> None:
+    box = w.base / "box"
+    env = {"INSTALL_ROOT": str(box / "install"), "BACKUP_ROOT": str(box)}
+    assert w.install_cmd(**env).returncode == 0
+    assert (box / DATA_MARKER).is_file()  # marked, so only the containment check can stop the purge
+    result = w.run("uninstall.sh", ("--purge-data",), root=box / "install", extra=env)
+    assert result.returncode == 1
+    assert (box / DATA_MARKER).is_file() and "install root" in result.stderr
+
+
+def test_purge_data_refuses_a_root_that_contains_codex_home(w: World) -> None:
+    holder = w.base / "holder"
+    env = {"CODEX_HOME": str(holder / ".codex"), "STATE_ROOT": str(holder)}
+    w.seed_codex()
+    assert w.install_cmd(**env).returncode == 0
+    (holder / ".codex").mkdir()
+    (holder / ".codex" / "config.toml").write_text(USER_CONFIG)
+    result = w.uninstall_cmd("--purge-data", **env)
+    assert result.returncode == 1
+    assert (holder / ".codex" / "config.toml").read_text() == USER_CONFIG
+    assert "Codex home" in result.stderr
+
+
+def test_purge_data_dry_run_reports_the_refusal_and_writes_nothing(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    foreign = foreign_dir(w)
+    before = w.everything()
+    result = w.uninstall_cmd("--dry-run", "--purge-data", DATA_ROOT=str(foreign))
+    assert result.returncode == 1  # the real run would end the same way
+    assert w.everything() == before
+    assert f"would NOT delete {foreign}" in result.stdout
+    assert f"would delete {w.state} (--purge-data)" in result.stdout
+
+
+def test_purge_data_dry_run_over_marked_roots_exits_0_and_writes_nothing(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    before = w.everything()
+    result = w.uninstall_cmd("--dry-run", "--purge-data")
+    assert result.returncode == 0, result.stderr
+    assert w.everything() == before
+
+
+# --------------------------------------------------------------------- install refuses foreign roots
+
+
+ROOT_VARS = ["DATA_ROOT", "STATE_ROOT", "BACKUP_ROOT"]
+
+
+def mark_legacy(w: World) -> None:
+    """Turn a fresh install into what one made before the marker existed looks like."""
+    for root in (w.data, w.state, w.backups):
+        (root / DATA_MARKER).unlink()
+
+
+@pytest.mark.parametrize("flags", [(), ("--dry-run",)])
+@pytest.mark.parametrize("var", ROOT_VARS)
+def test_install_refuses_a_non_empty_foreign_root_and_writes_nothing(w: World, var: str, flags: tuple[str, ...]) -> None:
+    foreign = foreign_dir(w)
+    (foreign / "notes.txt").write_text("mine")
+    before = w.everything()
+    result = w.install_cmd(*flags, **{var: str(foreign)})
+    assert result.returncode == 1
+    assert str(foreign) in result.stderr and var in result.stderr and f'touch "{foreign}/{DATA_MARKER}"' in result.stderr
+    assert w.everything() == before  # no marker, no other directory, nothing else
+    assert w.cron_calls() == ""
+
+
+def test_install_refuses_a_root_that_is_not_a_directory(w: World) -> None:
+    afile = w.base / "afile"
+    afile.write_text("x")
+    result = w.install_cmd(STATE_ROOT=str(afile))
+    assert result.returncode == 1 and "not a directory" in result.stderr
+    assert not w.install.exists()
+
+
+def test_install_names_every_refused_root(w: World) -> None:
+    one, two = foreign_dir(w, "one"), foreign_dir(w, "two")
+    result = w.install_cmd(DATA_ROOT=str(one), STATE_ROOT=str(two), BACKUP_ROOT=str(w.base / "fresh"))
+    assert result.returncode == 1
+    assert str(one) in result.stderr and str(two) in result.stderr and str(w.base / "fresh") not in result.stderr
+
+
+def test_install_adopts_a_foreign_root_after_the_hinted_touch(w: World) -> None:
+    foreign = foreign_dir(w)
+    (foreign / DATA_MARKER).touch()
+    result = w.install_cmd(DATA_ROOT=str(foreign), BACKUP_ROOT=str(w.backups))
+    assert result.returncode == 0, result.stderr
+    assert (foreign / "precious.txt").read_text() == "not ours" and (foreign / "issue_memory.sqlite3").is_file()
+
+
+def test_install_marks_a_legacy_install_that_holds_its_own_files(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    mark_legacy(w)
+    (w.backups / "issue_memory_20250101T000000Z.sqlite3").write_text("x")
+    (w.backups / "issue_memory_20250101T000000Z.json").write_text("{}")
+    for name in ("mcp_slots", "reports"):
+        (w.state / name).mkdir(exist_ok=True)
+    (w.state / "calibration_profile.json").write_text("{}")
+    (w.state / "issue_memory_mcp_status.json").write_text("{}")
+    result = w.install_cmd()
+    assert result.returncode == 0, result.stderr
+    for root in (w.data, w.state, w.backups):
+        assert (root / DATA_MARKER).is_file(), root
+    assert (w.backups / "issue_memory_20250101T000000Z.json").is_file()
+
+
+def test_install_refuses_a_legacy_state_root_with_one_foreign_entry(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    mark_legacy(w)
+    (w.state / "notes.txt").write_text("mine")
+    before = w.everything()
+    result = w.install_cmd()
+    assert result.returncode == 1 and str(w.state) in result.stderr and str(w.data) not in result.stderr
+    assert w.everything() == before
+
+
+def test_install_refuses_a_legacy_backup_root_with_a_foreign_file(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    mark_legacy(w)
+    (w.backups / "issue_memory_1.sqlite3").write_text("x")
+    (w.backups / "holiday.jpg").write_text("mine")
+    result = w.install_cmd()
+    assert result.returncode == 1 and str(w.backups) in result.stderr
+    assert not (w.backups / DATA_MARKER).exists()
+
+
+def test_reinstall_over_marked_roots_still_works(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    (w.data / "notes.txt").write_text("kept")
+    (w.state / "notes.txt").write_text("kept")
+    result = w.install_cmd()
+    assert result.returncode == 0, result.stderr
+    assert (w.data / "notes.txt").read_text() == "kept"
 
 
 # --------------------------------------------------------------------- lint, docs, guard

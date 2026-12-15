@@ -55,6 +55,7 @@ CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
 PYTHON_BIN="${PYTHON_BIN:-python3}"
 SKIP_DEP_INSTALL="${SKIP_DEP_INSTALL:-0}"
 SENTINEL=".codex-issue-memory-install"
+DATA_MARKER=".codex-issue-memory-data"
 CRON_TAG="# codex-issue-memory backup"
 
 RAW_INSTALL_ROOT="${INSTALL_ROOT%/}"
@@ -98,6 +99,57 @@ if [[ "$COPY_IN_PLACE" == "0" && -e "$INSTALL_ROOT" ]]; then
     exit 1
   fi
 fi
+# The data, state and backup roots get the .codex-issue-memory-data marker, and
+# uninstall.sh --purge-data deletes whatever carries it. So a root is only marked when it
+# is new or empty, already marked, or recognisably left by an earlier install of this tool.
+# Prints why DIR may not be marked; prints nothing when it may.
+root_refusal() {
+  local kind="$1" dir="$2" entry name
+  [[ -e "$dir" ]] || return 0
+  if [[ ! -d "$dir" ]]; then
+    echo "it exists and is not a directory"
+    return 0
+  fi
+  if [[ -f "$dir/$DATA_MARKER" && ! -L "$dir/$DATA_MARKER" ]]; then return 0; fi
+  if [[ -z "$(find "$dir" -mindepth 1 -print -quit)" ]]; then return 0; fi
+  if [[ "$kind" == "data" && -f "$dir/issue_memory.sqlite3" ]]; then return 0; fi
+  if [[ "$kind" != "data" ]]; then
+    while IFS= read -r -d '' entry; do
+      name="${entry##*/}"
+      case "$kind:$name" in
+        state:log | state:run | state:mcp_slots | state:reports | state:calibration_profile.json | state:issue_memory_mcp_*) ;;
+        backup:issue_memory_*.sqlite3 | backup:issue_memory_*.json) ;;
+        *)
+          echo "it is not empty and holds files this tool does not create (for example $name)"
+          return 0
+          ;;
+      esac
+    done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0)
+    return 0
+  fi
+  echo "it is not empty and holds no issue_memory.sqlite3"
+}
+
+ROOTS_REFUSED=0
+CHECKED_ROOTS=""
+for spec in "DATA_ROOT:data" "STATE_ROOT:state" "BACKUP_ROOT:backup"; do
+  var="${spec%%:*}"
+  dir="${!var}"
+  canon="$(realpath -m -- "$dir")"
+  case "$CHECKED_ROOTS" in *"|$canon|"*) continue ;; esac
+  CHECKED_ROOTS="$CHECKED_ROOTS|$canon|"
+  reason="$(root_refusal "${spec##*:}" "$dir")"
+  if [[ -n "$reason" ]]; then
+    {
+      echo "Refusing to install: $var=$dir was not created by this installer: $reason."
+      echo "  Point $var at an empty or new directory, or, if it is an earlier install of this tool,"
+      echo "  check it and run: touch \"$dir/$DATA_MARKER\""
+    } >&2
+    ROOTS_REFUSED=1
+  fi
+done
+[[ "$ROOTS_REFUSED" == "0" ]] || exit 1
+
 if [[ "$COPY_IN_PLACE" == "0" ]] && ! command -v rsync >/dev/null 2>&1; then
   echo "rsync is required to copy the bundle into the install root; install it and rerun." >&2
   exit 1
@@ -112,8 +164,12 @@ fi
 echo "[1/7] Directory layout"
 if [[ "$DRY_RUN" == "1" ]]; then
   plan "create (if missing) $INSTALL_ROOT, $DATA_ROOT, $STATE_ROOT, $BACKUP_ROOT"
+  plan "write the ownership marker $DATA_MARKER into $DATA_ROOT, $STATE_ROOT and $BACKUP_ROOT (uninstall.sh --purge-data deletes only roots that hold it)"
 else
   mkdir -p "$INSTALL_ROOT" "$DATA_ROOT" "$STATE_ROOT" "$BACKUP_ROOT"
+  for root in "$DATA_ROOT" "$STATE_ROOT" "$BACKUP_ROOT"; do
+    echo "codex-issue-memory data directory; uninstall.sh --purge-data only deletes a directory that holds this file." > "$root/$DATA_MARKER"
+  done
 fi
 
 echo "[2/7] Copying bundle into install root"

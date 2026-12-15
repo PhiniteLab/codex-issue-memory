@@ -117,6 +117,31 @@ bash uninstall.sh --purge-data   # also delete the data, state and backup direct
 The `.codex-issue-memory.bak.*` copies next to your Codex files are never deleted.
 It exits with status 2 on an unknown argument.
 
+`--purge-data` deletes a data, state or backup directory only when that directory
+belongs to this tool, using the same rule as the install root. `install.sh` writes a
+`.codex-issue-memory-data` marker into all three directories, and `uninstall.sh --purge-data`
+deletes a directory only if it holds that marker. It leaves a directory in place, says why
+and how to remove it by hand, finishes the rest of the uninstall and exits with status 1 when it:
+
+- has no marker (a wrong `DATA_ROOT` such as `~/Documents`, or a stale `install.env`);
+- is a symbolic link (the target is never touched);
+- is, or contains, the install root or the Codex home;
+- is the home directory, one of its parents or `/`.
+
+An install made before the marker existed has no marker, so its directories are refused too.
+Check each directory, then run `touch <directory>/.codex-issue-memory-data` and repeat
+`--purge-data`; running `install.sh` again with the same roots also writes the markers.
+`install.sh` writes the marker only into a root that is new or empty, already marked, or
+recognisably left by an earlier install: the data root holds `issue_memory.sqlite3`, the state
+root holds only `log`, `run`, `mcp_slots`, `reports`, `calibration_profile.json` and
+`issue_memory_mcp_*` files, and the backup root holds only `issue_memory_*.sqlite3` and
+`issue_memory_*.json` files. For any other non-empty directory it stops with exit status 1
+before writing anything (`--dry-run` reports the same refusal): point `DATA_ROOT`,
+`STATE_ROOT` or `BACKUP_ROOT` at an empty or new directory, or check the directory and
+`touch` the marker yourself.
+`--dry-run --purge-data` prints which directories it would delete and which it would refuse,
+exits with the status the real run would have, and writes nothing.
+
 By default, the installer uses:
 
 - install root: `~/infra/codex-issue-memory`

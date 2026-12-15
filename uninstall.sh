@@ -13,7 +13,9 @@ Removes what install.sh set up and keeps your data:
   - the crontab line tagged "# codex-issue-memory backup"
   - the install root, only when it holds the .codex-issue-memory-install marker
 
-  --purge-data  also delete the data, state and backup directories
+  --purge-data  also delete the data, state and backup directories, each only
+                when it holds the .codex-issue-memory-data marker that install.sh
+                writes; any other directory is left in place and the exit status is 1
   --dry-run     print every action that would be taken and change nothing
   --help        show this text
 
@@ -42,6 +44,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 SENTINEL=".codex-issue-memory-install"
+DATA_MARKER=".codex-issue-memory-data"
 CRON_TAG="codex-issue-memory backup"
 
 plan() { printf '[dry-run] would %s\n' "$*"; }
@@ -71,8 +74,33 @@ is_dangerous() {
   [[ "$HOME_CANON" == "$canon"/* ]]
 }
 
+# Prints why PATH must not be deleted by --purge-data; prints nothing when it is ours.
+purge_refusal() {
+  local path="$1" canon other
+  if [[ -L "${path%/}" ]]; then
+    echo "it is a symbolic link"
+    return
+  fi
+  canon="$(realpath -m -- "$path")"
+  other="$(realpath -m -- "$INSTALL_ROOT")"
+  if [[ "$other" == "$canon" || "$other" == "$canon"/* ]]; then
+    echo "it is, or contains, the install root"
+    return
+  fi
+  other="$(realpath -m -- "$CODEX_HOME")"
+  if [[ "$other" == "$canon" || "$other" == "$canon"/* ]]; then
+    echo "it is, or contains, the Codex home"
+    return
+  fi
+  if [[ ! -d "$path" ]]; then
+    echo "it is not a directory"
+  elif [[ ! -f "$path/$DATA_MARKER" || -L "$path/$DATA_MARKER" ]]; then
+    echo "it has no $DATA_MARKER marker, so install.sh did not create it"
+  fi
+}
+
 main() {
-  local script_dir failed=0 existing filtered path
+  local script_dir failed=0 existing filtered path reason
   script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
   HOME_CANON="$(realpath -m -- "$HOME")"
 
@@ -149,8 +177,20 @@ main() {
   echo "[4/4] Data"
   if [[ "$PURGE_DATA" == "1" ]]; then
     for path in "$DATA_ROOT" "$STATE_ROOT" "$BACKUP_ROOT"; do
-      [[ -e "$path" ]] || continue
-      if [[ "$DRY_RUN" == "1" ]]; then
+      [[ -e "$path" || -L "$path" ]] || continue
+      reason="$(purge_refusal "$path")"
+      if [[ -n "$reason" ]]; then
+        if [[ "$DRY_RUN" == "1" ]]; then
+          plan "NOT delete $path: $reason"
+        else
+          echo "Not deleting $path: $reason." >&2
+        fi
+        if [[ "$reason" == "it has no "* ]]; then
+          echo "  If it holds codex-issue-memory data (an install from before this marker existed), check it, then run: touch \"$path/$DATA_MARKER\"" >&2
+        fi
+        echo "  To remove it yourself, check it and delete it by hand." >&2
+        failed=1
+      elif [[ "$DRY_RUN" == "1" ]]; then
         plan "delete $path (--purge-data)"
       else
         rm -rf -- "${path:?}"
