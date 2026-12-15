@@ -156,7 +156,9 @@ def test_s1_user_tables_before_and_after_the_block_are_kept_byte_for_byte(home: 
     home.seed(config=USER_CONFIG)
     assert home.cli().returncode == 0
     installed = home.config.read_text(encoding="utf-8")
-    assert installed.startswith(USER_CONFIG)
+    # The block sits before the first table, so a table appended at the end stays outside it.
+    assert installed.index(END) < installed.index("[profiles.mine]")
+    assert _without_block(installed) == USER_CONFIG
     # The user adds a table after our block, then the installer runs again.
     trailing = "\n[profiles.later]\nmodel = \"x\"\n"
     home.config.write_text(installed + trailing, encoding="utf-8")
@@ -532,19 +534,95 @@ def test_without_a_toml_parser_an_unmarked_table_is_still_refused(
 # ---------------------------------------------------------------- what counts as our block
 
 
+def _as_codex_appends(home: Home, rc: ModuleType, tables: str) -> None:
+    """Add ``tables`` the way `codex mcp add` does: after our last table, before our closing comments."""
+    text = home.config.read_text(encoding="utf-8")
+    assert rc.BLOCK_NOTES in text
+    home.config.write_text(text.replace(rc.BLOCK_NOTES, "\n" + tables + rc.BLOCK_NOTES), encoding="utf-8")
+
+
+NO_TABLE_CONFIG = '# my settings\nmodel = "gpt-5"\n'
+FOREIGN = {
+    "one": '[mcp_servers.added]\ncommand = "true"\n',
+    "two": '[mcp_servers.added]\ncommand = "true"\n\n[mcp_servers.third]\ncommand = "x"\n',
+    "nested": '[mcp_servers.added]\ncommand = "true"\n[mcp_servers.added.env]\nK = "v"\n',
+    "comments": '# my server\n[mcp_servers.added]\ncommand = "true" # inline\n# note below it\n',
+}
+
+
+@needs_toml
+@pytest.mark.parametrize("config", [NO_TABLE_CONFIG, USER_CONFIG], ids=["no-table", "with-tables"])
+@pytest.mark.parametrize("name", list(FOREIGN))
+def test_foreign_tables_inside_the_markers_are_moved_out_and_kept_byte_for_byte(
+    rc: ModuleType, home: Home, config: str, name: str
+) -> None:
+    foreign = FOREIGN[name]
+    home.seed(config=config, agents="# agents\n")
+    assert home.cli().returncode == 0
+    _as_codex_appends(home, rc, foreign)
+    assert foreign in home.config.read_text() and home.config.read_text().index(foreign) < home.config.read_text().index(END)
+    wanted = _loads(home.config.read_text())
+
+    result = home.cli()
+    assert result.returncode == 0, result.stderr
+    healed = home.config.read_text()
+    assert healed.index(END) < healed.index(foreign) and foreign in healed
+    assert healed.count(BEGIN) == 1 and healed.endswith(foreign) is (config == NO_TABLE_CONFIG)
+    assert _loads(healed) == wanted
+    assert rc.BLOCK_NOTES in healed[: healed.index(END)]  # our closing comments stay with our block
+    assert len(home.backups()) == 3  # config.toml, AGENTS.md, and the config.toml written by the heal
+
+    again, backups = home.snapshot(), home.backups()
+    assert home.cli().returncode == 0
+    assert home.snapshot() == again and home.backups() == backups  # no byte and no backup more
+
+    assert home.cli("--remove").returncode == 0
+    removed = home.config.read_text()
+    assert BEGIN not in removed and END not in removed
+    assert foreign in removed  # byte for byte, where it was
+    assert {k: v for k, v in _loads(removed).items() if k != "mcp_servers"} == {
+        k: v for k, v in _loads(config).items() if k != "mcp_servers"
+    }
+    assert "issue_memory" not in _loads(removed).get("mcp_servers", {})
+    assert home.cli().returncode == 0  # and registering again works
+    assert _loads(home.config.read_text()) == wanted
+
+
+@needs_toml
+def test_the_layout_codex_writes_is_healed_to_the_layout_a_fresh_install_makes(rc: ModuleType, home: Home) -> None:
+    home.seed(config=NO_TABLE_CONFIG)
+    assert home.cli("--no-agents-md").returncode == 0
+    _as_codex_appends(home, rc, FOREIGN["one"])
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text() == NO_TABLE_CONFIG + "\n" + _our_block(home, rc) + "\n" + FOREIGN["one"]
+
+
 @needs_toml
 @pytest.mark.parametrize("op", [(), ("--remove",)], ids=["reinstall", "remove"])
-def test_a_foreign_table_inside_the_markers_aborts_untouched(home: Home, op: tuple[str, ...]) -> None:
+@pytest.mark.parametrize(
+    ("find", "put", "why"),
+    [
+        ("enabled = true\n", "enabled = true\nextra = 1\n", "key-value-in-our-table"),
+        ("required = false\n", "required = false\n[mcp_servers.issue_memory.other]\nk = 1\n", "unknown-sub-table"),
+        (f"{BEGIN}\n", f"{BEGIN}\n" + '[profiles.work]\nmodel = "o3"\n', "foreign-table-before-ours"),
+        ("[mcp_servers.issue_memory.env]\n", '[profiles.work]\nmodel = "o3"\n[mcp_servers.issue_memory.env]\n', "foreign-table-between-ours"),
+        (f"{END}\n", '[profiles.work]\nmodel = "o3"\n' + f"[mcp_servers.issue_memory.more]\n{END}\n", "ours-after-foreign"),
+    ],
+    ids=["key-value", "unknown-sub-table", "foreign-before-ours", "foreign-between-ours", "ours-after-foreign"],
+)
+def test_foreign_content_that_cannot_be_moved_out_aborts_untouched(
+    home: Home, op: tuple[str, ...], find: str, put: str, why: str
+) -> None:
     home.seed(config=USER_CONFIG, agents="# agents\n")
     assert home.cli().returncode == 0
-    # A tool that appends a table at the end of the file lands inside our block.
     text = home.config.read_text()
-    home.config.write_text(text.replace(END, '[profiles.work]\nmodel = "o3"\n' + END))
+    assert text.count(find) == 1, why
+    home.config.write_text(text.replace(find, put))
     before = home.snapshot()
     result = home.cli(*op)
-    assert result.returncode == 1, result.stdout
+    assert result.returncode == 1, (why, result.stdout)
     assert "between the codex-issue-memory markers" in result.stderr
-    assert home.snapshot() == before
+    assert home.snapshot() == before and home.leftovers() == []
 
 
 def test_without_a_toml_parser_a_foreign_table_inside_the_markers_is_still_refused(
@@ -622,3 +700,131 @@ def test_a_file_changed_by_another_program_during_the_run_is_not_overwritten(
     assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 1
     assert home.config.read_text() == theirs
     assert home.backups() == [] and home.leftovers() == []
+
+
+# ---------------------------------------------------------------- block placement
+
+
+def _without_block(text: str) -> str:
+    """``text`` minus the marked block and the one blank line written after it."""
+    start = text.index(BEGIN)
+    finish = text.index(END) + len(END) + 1
+    return text[:start] + text[finish:].removeprefix("\n")
+
+
+def _our_block(home: Home, rc: ModuleType) -> str:
+    return rc.config_block(
+        home.install.resolve(), home.data.resolve(), home.state.resolve(), home.data.resolve() / "backups"
+    )
+
+
+PLACEMENT = [
+    pytest.param('model = "x"\n\n[p]\nk = 1\n', "[p]\nk = 1\n", id="table"),
+    pytest.param('model = "x"\n[[runs]]\nk = 1\n', "[[runs]]\nk = 1\n", id="array-of-tables"),
+    pytest.param("a = 1\n  [p]\nk = 1\n", "  [p]\nk = 1\n", id="indented-header"),
+    pytest.param("[p]\nk = 1\n", "[p]\nk = 1\n", id="header-on-line-one"),
+    pytest.param("a = [\n  [1, 2],\n  [3],\n]\nb = 2\n[p]\n", "[p]\n", id="bracket-line-inside-an-array"),
+    pytest.param('s = """\n[fake]\n"""\n[p]\nk = 1\n', "[p]\nk = 1\n", id="bracket-line-inside-a-string"),
+    pytest.param("a = 1\n[p]\nk = 1", "[p]\nk = 1", id="no-final-newline"),
+]
+
+
+@needs_toml
+@pytest.mark.parametrize(("config", "tail"), PLACEMENT)
+def test_new_block_goes_immediately_before_the_first_table_header(
+    rc: ModuleType, home: Home, config: str, tail: str
+) -> None:
+    assert config.endswith(tail)
+    home.seed(config=config)
+    result = home.cli("--no-agents-md")
+    assert result.returncode == 0, result.stderr
+    installed = home.config.read_text(encoding="utf-8")
+    assert installed == config[: len(config) - len(tail)] + _our_block(home, rc) + "\n" + tail
+    data, before = _loads(installed), _loads(config)
+    assert data["mcp_servers"].pop("issue_memory")["command"]
+    assert data.pop("mcp_servers") == {} and data == before
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == config
+
+
+@needs_toml
+def test_top_level_keys_stay_top_level_not_part_of_our_table(home: Home) -> None:
+    config = 'model = "x"\n[profiles.a]\nk = 1\n'
+    home.seed(config=config)
+    assert home.cli("--no-agents-md").returncode == 0
+    data = _loads(home.config.read_text(encoding="utf-8"))
+    assert data["model"] == "x"
+    assert data["profiles"]["a"]["k"] == 1
+    assert set(data["mcp_servers"]["issue_memory"]) >= {"command", "env"}
+    assert "model" not in data["mcp_servers"]["issue_memory"]
+
+
+@needs_toml
+def test_comment_lines_directly_above_the_first_header_stay_with_it(home: Home) -> None:
+    config = 'model = "x"\n\n# my work profile\n# keep it\n[profiles.a]\nk = 1\n'
+    home.seed(config=config)
+    assert home.cli("--no-agents-md").returncode == 0
+    installed = home.config.read_text(encoding="utf-8")
+    assert installed.index(END) < installed.index("# my work profile") < installed.index("[profiles.a]")
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == config
+
+
+@needs_toml
+@pytest.mark.parametrize("config", ["", "a = 1\n", "a = 1", 'a = "x"\n# only keys and comments\n'])
+def test_config_without_any_table_gets_the_block_at_the_end(rc: ModuleType, home: Home, config: str) -> None:
+    home.seed(config=config)
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == (config + "\n" if config else "") + _our_block(home, rc)
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == config
+
+
+def test_without_a_toml_parser_the_block_is_appended_at_the_end(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home.seed(config=USER_CONFIG)
+    monkeypatch.setattr(rc, "tomllib", None)
+    assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 0
+    assert home.config.read_text(encoding="utf-8") == USER_CONFIG + "\n" + _our_block(home, rc)
+
+
+@needs_toml
+@pytest.mark.parametrize("after", ["", "\n[profiles.later]\nmodel = \"x\"\n"], ids=["at-the-end", "user-table-after"])
+def test_reregister_moves_a_block_written_at_the_end_and_is_idempotent(
+    rc: ModuleType, home: Home, after: str
+) -> None:
+    old_layout = USER_CONFIG + "\n" + _our_block(home, rc) + after
+    home.seed(config=old_layout, agents="# agents\n")
+    assert home.cli().returncode == 0
+    moved = home.config.read_text(encoding="utf-8")
+    head, tail = USER_CONFIG.split("[profiles.mine]", 1)
+    assert moved == head + _our_block(home, rc) + "\n[profiles.mine]" + tail + after
+    assert len(home.backups()) == 2  # the config.toml and the AGENTS.md written before
+    backups = home.backups()
+    assert home.cli().returncode == 0
+    assert home.config.read_text(encoding="utf-8") == moved
+    assert home.backups() == backups
+    assert home.cli("--remove").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == USER_CONFIG + after
+
+
+@needs_toml
+def test_remove_works_wherever_the_block_sits(rc: ModuleType, home: Home) -> None:
+    home.seed(config=USER_CONFIG + "\n" + _our_block(home, rc))  # the earlier end-of-file layout
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text(encoding="utf-8") == USER_CONFIG
+
+
+@needs_toml
+def test_a_table_another_tool_appends_lands_outside_the_block_and_nothing_gets_stuck(home: Home) -> None:
+    home.seed(config=USER_CONFIG, agents=None)
+    assert home.cli("--no-agents-md").returncode == 0
+    # What `codex mcp add` does: append a new table at the end of the file.
+    home.config.write_text(home.config.read_text() + '\n[mcp_servers.added]\ncommand = "true"\n')
+    inside = home.config.read_text().split(END)[0]
+    assert "mcp_servers.added" not in inside
+    assert home.cli("--no-agents-md").returncode == 0  # re-register: no refusal
+    assert _loads(home.config.read_text())["mcp_servers"]["added"] == {"command": "true"}
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == USER_CONFIG + '\n[mcp_servers.added]\ncommand = "true"\n'

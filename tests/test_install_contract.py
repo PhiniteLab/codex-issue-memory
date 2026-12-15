@@ -236,7 +236,9 @@ def test_register_codex_and_enable_backup_each_write_exactly_one_entry(w: World)
     config = (w.codex / "config.toml").read_text()
     agents = (w.codex / "AGENTS.md").read_text()
     assert config.count(BEGIN) == 1 and config.count("[mcp_servers.issue_memory]\n") == 1
-    assert config.startswith(USER_CONFIG) and agents.startswith(USER_AGENTS)
+    head, tail = USER_CONFIG.split("[mcp_servers.other]", 1)  # the block sits before the first table
+    assert config.startswith(head + BEGIN) and config.endswith("\n[mcp_servers.other]" + tail)
+    assert agents.startswith(USER_AGENTS)
     assert agents.count(A_BEGIN) == 1
     tagged = [line for line in w.cron_state.read_text().splitlines() if TAG in line]
     assert len(tagged) == 1 and str(w.install / "scripts" / "run_backup.sh") in tagged[0]

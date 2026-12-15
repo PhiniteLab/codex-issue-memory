@@ -11,10 +11,16 @@ change a file it cannot reason about:
 * each file must carry either no marker pair or exactly one, in order; a marker
   counts only as a whole line of its own (in ``config.toml``: a comment line, not a
   line inside a multi-line string);
+* the block of ``config.toml`` is written before the first table header of the file (after
+  the top-level keys), so a table another tool appends at the end of the file lands outside
+  the markers; a file with no table gets the block at its end; registering again moves a
+  block found elsewhere there;
 * an ``[mcp_servers.issue_memory]`` table outside the markers is a conflict;
-* the marked block of ``config.toml`` may hold only that table and its ``.env``
-  sub-table; anything else there (for example a table another tool appended) stops
-  both a new registration and ``--remove``;
+* the marked block of ``config.toml`` holds our tables (``[mcp_servers.issue_memory]``
+  and its sub-tables) and nothing else of ours; a WHOLE table of another tool after them
+  (what ``codex mcp add`` appends) counts as outside the block: registering or removing
+  puts the END marker right after our tables and keeps that table byte for byte after it.
+  A foreign table before ours, or a foreign line inside our tables, stops the run;
 * a file changed by another program while the script runs is not overwritten.
 
 Writes are atomic (temporary file in the same directory, fsync, rename), the
@@ -144,16 +150,73 @@ def splice_block(text: str, begin: str, end: str, block: str, label: str, is_tom
 
 
 def remove_block(text: str, begin: str, end: str, label: str, is_toml: bool = False) -> str:
-    """Delete the marked block and the one separator line ending written before it."""
+    """Delete the marked block and the one separator line ending written beside it.
+
+    In ``config.toml`` the separator is the blank line after a block written before the
+    first table header; otherwise (a block at the end of the file, and ``AGENTS.md``) it
+    is the line ending before the block.
+    """
     span = find_block(text, begin, end, label, is_toml)
     if span is None:
         return text
+    after = text[span[1] :]
+    for blank in ("\r\n", "\n") if is_toml else ():
+        if after.startswith(blank):
+            return text[: span[0]] + after[len(blank) :]
     prefix = text[: span[0]]
     if prefix.endswith("\r\n"):
         prefix = prefix[:-2]
     elif prefix.endswith("\n"):
         prefix = prefix[:-1]
-    return prefix + text[span[1] :]
+    return prefix + after
+
+
+def _only_adds_our_server(trial: str, base: dict[str, Any], block: str) -> bool:
+    """True when ``trial`` parses to ``base`` plus exactly the server ``block`` defines."""
+    assert tomllib is not None
+    try:
+        data = tomllib.loads(trial)
+        ours = tomllib.loads(block)["mcp_servers"][SERVER_NAME]
+    except tomllib.TOMLDecodeError:
+        return False
+    servers = data.get("mcp_servers")
+    if not isinstance(servers, dict) or servers.get(SERVER_NAME) != ours:
+        return False
+    rest = {key: value for key, value in servers.items() if key != SERVER_NAME}
+    others = {key: value for key, value in data.items() if key != "mcp_servers"}
+    if rest or "mcp_servers" in base:
+        others["mcp_servers"] = rest
+    return others == base
+
+
+def _comment_run_start(text: str, pos: int) -> int:
+    """Start of the comment lines directly above the line that starts at ``pos``."""
+    while pos > 0:
+        previous = text.rfind("\n", 0, pos - 1) + 1
+        if not text[previous:pos].lstrip(" \t").startswith("#"):
+            break
+        pos = previous
+    return pos
+
+
+def insert_config_block(text: str, block: str) -> str:
+    """Put ``block`` before the first table header of ``text``, else at its end.
+
+    Keys written after a table header belong to that table, and a table another tool
+    appends at the end of the file would otherwise land inside the markers; so the block
+    goes after the top-level keys. The comment lines directly above that header stay with
+    it, below the block. A line starting with ``[`` is a header only if inserting there
+    leaves every other setting as it was (a bracket line inside a multi-line string or
+    array is not). Without a TOML parser or a table the block goes at the end.
+    """
+    if tomllib is not None and text:
+        base = tomllib.loads(text)
+        for match in re.finditer(r"^[ \t]*\[", text, re.MULTILINE):
+            for start in (_comment_run_start(text, match.start()), match.start()):
+                trial = text[:start] + block + "\n" + text[start:]
+                if _only_adds_our_server(trial, base, block):
+                    return trial
+    return text + "\n" + block if text else block
 
 
 def parse_toml(text: str, what: str) -> dict[str, Any] | None:
@@ -177,11 +240,99 @@ def _has_server(data: dict[str, Any] | None, text: str = "") -> bool:
     return isinstance(servers, dict) and SERVER_NAME in servers
 
 
-def check_block_is_ours(text: str, span: tuple[int, int] | None) -> None:
-    """Refuse when the marked block holds more than our table and its ``.env`` sub-table.
+# The comment lines that close our block; a table another tool adds lands in front of them.
+BLOCK_NOTES = """\
+# Prefer explicit ISSUE_MEMORY_MAIN_CONVERSATION_KEY injection per main conversation.
+# Current Codex runtimes may also derive the main-conversation key from CODEX_THREAD_ID session lineage.
+# Optional diagnostics: ISSUE_MEMORY_MAIN_CONVERSATION_ROLE=main|subagent
+# Do not set ISSUE_MEMORY_SERVER_OWNER_KEY to a static literal in config.toml.
+"""
 
-    Replacing or removing the block deletes whatever is inside it, so content this
-    script did not write there (a table another tool appended, say) stops the run.
+_OUR_HEADER = re.compile(r"^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*[\"']?issue_memory[\"']?[ \t]*[.\]]")
+_LINES = re.compile(r"[^\n]*\n|[^\n]+")
+_NOT_OURS = (
+    "config.toml holds something between the codex-issue-memory markers that this installer "
+    "cannot move out: {why}. Nothing was changed. Move it out of the block (above the "
+    "'# >>> codex-issue-memory >>>' line or below the '# <<< codex-issue-memory <<<' line), "
+    "then rerun."
+)
+
+
+def settle_foreign_tables(text: str) -> str:
+    """Move whole foreign tables out of the marked block, to just after its END marker.
+
+    A table another tool appended after our tables (its header is not
+    ``[mcp_servers.issue_memory...]``) is not ours, however it came to sit between the
+    markers. It is kept byte for byte, with the blank and comment lines directly above its
+    header; the closing comments of our block (``BLOCK_NOTES``) stay with the block. Raises
+    when a foreign table comes before our tables or between them, or without a TOML parser.
+    """
+    span = find_block(text, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
+    if span is None:
+        return text
+    block = text[span[0] : span[1]]
+    seen_ours, foreign_at = False, None
+    for header in re.finditer(r"^[ \t]*\[[^\n]*", block, re.MULTILINE):
+        ours = _OUR_HEADER.match(header.group()) is not None
+        if foreign_at is None and not ours and not seen_ours:
+            raise RegistrationError(_NOT_OURS.format(why="a foreign table comes before our tables"))
+        if foreign_at is None and not ours:
+            foreign_at = header.start()
+        elif foreign_at is None:
+            seen_ours = True
+        elif ours:
+            raise RegistrationError(_NOT_OURS.format(why="a foreign table sits between our tables"))
+    if foreign_at is None:
+        return text
+    if tomllib is None:
+        raise RegistrationError(_NOT_OURS.format(why="a foreign table (no TOML parser to check the move)"))
+    start = foreign_at  # take the blank and comment lines directly above the header along
+    while start > 0:
+        previous = block.rfind("\n", 0, start - 1) + 1
+        line = block[previous:start]
+        if previous == 0 or not (line.strip("\r\n") == "" or line.lstrip(" \t").startswith("#")):
+            break
+        start = previous
+    end = block.rindex(CONFIG_END)
+    foreign = _LINES.findall(block[start:end])
+    notes = BLOCK_NOTES.splitlines()
+    kept = ""
+    if len(foreign) > len(notes) and [ln.rstrip("\r\n") for ln in foreign[-len(notes) :]] == notes:
+        kept, foreign = "".join(foreign[-len(notes) :]), foreign[: -len(notes)]
+    moved = "".join(foreign)
+    if not moved.startswith(("\n", "\r\n")):
+        moved = "\n" + moved  # the blank line after the END marker is the block's separator
+    return text[: span[0]] + block[:start] + kept + block[end:] + moved + text[span[1] :]
+
+
+def _drop_server(data: dict[str, Any] | None) -> dict[str, Any] | None:
+    """``data`` without our server (and without an ``mcp_servers`` table left empty by that)."""
+    if data is None:
+        return None
+    servers = data.get("mcp_servers")
+    if not isinstance(servers, dict) or SERVER_NAME not in servers:
+        return data
+    rest = {key: value for key, value in servers.items() if key != SERVER_NAME}
+    out = {key: value for key, value in data.items() if key != "mcp_servers"}
+    if rest:
+        out["mcp_servers"] = rest
+    return out
+
+
+def _check_only_our_settings_changed(old: dict[str, Any] | None, new_text: str) -> None:
+    if old is not None and _drop_server(parse_toml(new_text, "the new config.toml")) != _drop_server(old):
+        raise RegistrationError(
+            "internal error: the new config.toml would change settings other than "
+            "[mcp_servers.issue_memory]. Nothing was changed."
+        )
+
+
+def check_block_is_ours(text: str, span: tuple[int, int] | None) -> None:
+    """Refuse when the marked block holds more than our table, its ``.env`` and nothing foreign.
+
+    Replacing or removing the block deletes what is inside it, so a setting this script did
+    not write there (a key added to our table, say) stops the run. Whole foreign tables
+    were moved out of the block by ``settle_foreign_tables`` before this check.
     """
     if span is None:
         return
@@ -200,22 +351,29 @@ def check_block_is_ours(text: str, span: tuple[int, int] | None) -> None:
             and set(servers) <= {SERVER_NAME}
             and isinstance(server, dict)
             and all(key == "env" or not isinstance(value, dict) for key, value in server.items())
-            and (not isinstance(env, dict) or all(not isinstance(v, dict) for v in env.values()))
+            and set(server) - {"env"} <= _our_server_keys()
+            and (not isinstance(env, dict) or all(k.startswith("ISSUE_MEMORY_") and not isinstance(v, dict) for k, v in env.items()))
         )
     if not ours:
         raise RegistrationError(
-            "config.toml holds settings between the codex-issue-memory markers that this "
-            "installer did not write (only [mcp_servers.issue_memory] and its .env belong there). "
-            "Nothing was changed. Move them above the '# >>> codex-issue-memory >>>' line, then rerun."
+            _NOT_OURS.format(why="a setting that is not ours sits inside [mcp_servers.issue_memory] or its .env")
         )
+
+
+def _our_server_keys() -> set[str]:
+    """The keys of ``[mcp_servers.issue_memory]`` as this script writes them."""
+    assert tomllib is not None
+    fresh = tomllib.loads(config_block(Path("/x"), Path("/x"), Path("/x"), Path("/x")))
+    return set(fresh["mcp_servers"][SERVER_NAME]) - {"env"}
 
 
 def build_config_text(old: str, block: str) -> str:
     """Return the candidate config.toml for an install, or raise before any write."""
-    parse_toml(old, "the existing config.toml")
-    span = find_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
-    check_block_is_ours(old, span)
-    outside = old if span is None else old[: span[0]] + old[span[1] :]
+    old_data = parse_toml(old, "the existing config.toml")
+    settled = settle_foreign_tables(old)
+    span = find_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
+    check_block_is_ours(settled, span)
+    outside = remove_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     outside_data = parse_toml(outside, "config.toml outside the codex-issue-memory markers")
     if _has_server(outside_data, outside):
         raise RegistrationError(
@@ -224,18 +382,21 @@ def build_config_text(old: str, block: str) -> str:
             "table it did not write. Nothing was changed. Rename or remove that table "
             "(or delete it and let this installer write it), then rerun."
         )
-    candidate = splice_block(old, CONFIG_BEGIN, CONFIG_END, block, "config.toml", is_toml=True)
+    candidate = insert_config_block(outside, block)
     if tomllib is not None and not _has_server(parse_toml(candidate, "the new config.toml")):
         raise RegistrationError("internal error: the new config.toml lacks the issue_memory table.")
+    _check_only_our_settings_changed(old_data, candidate)
     return candidate
 
 
 def build_config_removal(old: str) -> str:
-    parse_toml(old, "the existing config.toml")
-    check_block_is_ours(old, find_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True))
-    candidate = remove_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
+    old_data = parse_toml(old, "the existing config.toml")
+    settled = settle_foreign_tables(old)
+    check_block_is_ours(settled, find_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True))
+    candidate = remove_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     if candidate != old:
         parse_toml(candidate, "config.toml after removing the block")
+        _check_only_our_settings_changed(old_data, candidate)
     return candidate
 
 
@@ -274,11 +435,7 @@ ISSUE_MEMORY_ENABLE_PREFERENCE_RULES = {q("1")}
 ISSUE_MEMORY_ENABLE_REDACTION = {q("1")}
 ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE = {q("1")}
 ISSUE_MEMORY_CALIBRATION_PROFILE_PATH = {q(state_root / "calibration_profile.json")}
-# Prefer explicit ISSUE_MEMORY_MAIN_CONVERSATION_KEY injection per main conversation.
-# Current Codex runtimes may also derive the main-conversation key from CODEX_THREAD_ID session lineage.
-# Optional diagnostics: ISSUE_MEMORY_MAIN_CONVERSATION_ROLE=main|subagent
-# Do not set ISSUE_MEMORY_SERVER_OWNER_KEY to a static literal in config.toml.
-{CONFIG_END}
+{BLOCK_NOTES}{CONFIG_END}
 """
 
 

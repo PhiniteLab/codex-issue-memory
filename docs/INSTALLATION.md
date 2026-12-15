@@ -105,10 +105,10 @@ backtick, a quote or a newline is read back exactly and never runs as a command.
 
 ### What `--register-codex` does
 
-- the `issue_memory` table is written inside a `# >>> codex-issue-memory >>>` / `# <<< codex-issue-memory <<<` block, so the rest of your `config.toml` is kept byte for byte
+- the `issue_memory` table is written inside a `# >>> codex-issue-memory >>>` / `# <<< codex-issue-memory <<<` block, so the rest of your `config.toml` is kept byte for byte; the block goes before the first table header of the file (after the top-level keys; comment lines directly above that header stay with it), so `codex mcp add` puts a new server after your other `[mcp_servers.*]` tables, outside the markers; a file with no table gets the block at its end, and registering again moves a block written at the end of the file to the new place
 - an existing `[mcp_servers.issue_memory]` table outside that block aborts the registration with a message; nothing is changed (there is no `--force`; rename or remove your table first)
 - an invalid `config.toml`, or a missing, repeated or reversed marker, also aborts without changes; a marker counts only as a comment line of its own, so the marker text quoted in a comment or inside a string is ignored
-- the marked block may hold only `[mcp_servers.issue_memory]` and its `.env` sub-table; anything else there stops a new registration and the removal, with nothing changed (see the problem entry below)
+- a whole table that another tool added between the markers (`codex mcp add` does this when the issue-memory server is your only MCP server) is healed: registering again, or `--remove`, puts the closing marker right after our tables and keeps that table, byte for byte, after it; a backup is taken. A setting inside our own tables, or a foreign table before them, stops the run with nothing changed (see the problem entry below)
 - if another program changes `config.toml` or `AGENTS.md` while the registration runs, the file is not overwritten and the run exits 1; rerun it
 - files are replaced atomically; the previous `config.toml` and `AGENTS.md` are kept next to them as `<name>.codex-issue-memory.bak.<UTC timestamp>`; if a write or the final check fails, the originals are restored
 - when the `codex` command is on `PATH`, `codex mcp get issue_memory` is run against the new config as a final check
@@ -323,11 +323,11 @@ These are acceptable for backup mirrors, but not ideal for the main writable SQL
 - Cause: you (or another tool) already registered a server with that name.
 - Fix: rename or remove that table, then rerun `bash install.sh --register-codex`. Nothing was changed.
 
-### `config.toml holds settings between the codex-issue-memory markers`
+### `config.toml holds something between the codex-issue-memory markers`
 
-- Cause: something was added between `# >>> codex-issue-memory >>>` and `# <<< codex-issue-memory <<<`. `codex mcp add` does this: it appends a new server table at the end of the file, which is inside the block when the block is the last thing in the file.
-- Effect: neither `install.sh --register-codex` nor `uninstall.sh` changes the file, because replacing or removing the block would delete that table.
-- Fix: move the other table (for example `[mcp_servers.other]` and its lines) above the `# >>> codex-issue-memory >>>` line, then rerun.
+- Cause: a setting that is not ours sits inside `[mcp_servers.issue_memory]` or its `.env`, or a foreign table sits before our tables inside the block. (A whole table added after our tables, for example by `codex mcp add`, is moved out by the next registration or removal and does not cause this.)
+- Effect: neither `install.sh --register-codex` nor `uninstall.sh` changes the file, because replacing or removing the block would delete that setting.
+- Fix: move the setting above the `# >>> codex-issue-memory >>>` line or below the `# <<< codex-issue-memory <<<` line, then rerun.
 
 ### `crontab not found`
 
