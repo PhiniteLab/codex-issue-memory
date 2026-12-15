@@ -20,6 +20,15 @@ The threat model for the stored memory (secret leakage, file permissions,
 memory poisoning, stored prompt injection and the other classes, each with its
 mitigation, residual risk and test) is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
+Redaction covers recognised secret formats only: vendor token prefixes,
+private-key blocks, URL userinfo, `Authorization`/`Bearer` credentials and the
+values of secret-named keys in any case or quoting. It runs on the arguments of
+the writing tools before storage. A secret in another format (a bare password in
+prose, `--password X`, a cookie) is stored as given, and rows written before a
+format was covered are not rewritten. The exact rule set and its gaps are in
+[docs/THREAT_MODEL.md](docs/THREAT_MODEL.md#1-secret-leakage). Do not paste
+secrets into the memory on purpose.
+
 ## Reporting a vulnerability
 
 Please do not open a public GitHub issue for a security-sensitive finding that includes exploit details, secrets, or unsafe reproduction steps.

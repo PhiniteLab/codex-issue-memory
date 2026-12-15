@@ -4,6 +4,7 @@ from typing import Any
 
 from .matching import IssueMatcher
 from .normalization import build_query_profile
+from .security import sanitize_json_text, sanitize_text
 from .services import (
     FeedbackService,
     GuardrailService,
@@ -29,6 +30,15 @@ class IssueMemoryApp:
         )
         self.guardrail_service = GuardrailService(self.store, self.matcher)
 
+    def _redact(self, *values: str) -> tuple[str, ...]:
+        """Redact caller-supplied strings before anything is derived from them.
+
+        Writing tools redact so nothing secret is stored; read-only tools redact
+        the same way so a lookup key matches the redacted stored value.
+        """
+        redaction = self.store.settings.enable_redaction
+        return tuple(sanitize_text(value, enabled=redaction) for value in values)
+
     def issue_match(
         self,
         *,
@@ -45,6 +55,34 @@ class IssueMemoryApp:
         user_scope: str = "",
         limit: int = 3,
     ) -> dict[str, Any]:
+        # Redact every caller-supplied string before the query profile is built,
+        # so the logged query, its entity slots and fingerprints hold no secret.
+        (
+            error_text,
+            context,
+            command,
+            file_path,
+            stack_excerpt,
+            repo_name,
+            git_commit,
+            session_id,
+            project_scope,
+            user_scope,
+        ) = self._redact(
+            error_text,
+            context,
+            command,
+            file_path,
+            stack_excerpt,
+            repo_name,
+            git_commit,
+            session_id,
+            project_scope,
+            user_scope,
+        )
+        env_json = sanitize_json_text(
+            env_json, enabled=self.store.settings.enable_redaction
+        )
         resolved_user_scope = (
             user_scope.strip() or self.store.settings.default_user_scope
         )
@@ -244,6 +282,7 @@ class IssueMemoryApp:
         reward: float | None = None,
         notes: str = "",
     ) -> dict[str, Any]:
+        feedback_type, actor, notes = self._redact(feedback_type, actor, notes)
         return self.feedback_service.submit(
             retrieval_event_id=retrieval_event_id,
             feedback_type=feedback_type,
@@ -295,6 +334,9 @@ class IssueMemoryApp:
         active_only: bool = True,
         limit: int = 20,
     ) -> dict[str, Any]:
+        scope_type, scope_key, project_scope, repo_name = self._redact(
+            scope_type, scope_key, project_scope, repo_name
+        )
         return self.preference_service.list_rules(
             scope_type=scope_type,
             scope_key=scope_key,
@@ -316,6 +358,11 @@ class IssueMemoryApp:
         user_scope: str = "",
         limit: int = 5,
     ) -> dict[str, Any]:
+        error_text, context, command, file_path, repo_name, project_scope, user_scope = (
+            self._redact(
+                error_text, context, command, file_path, repo_name, project_scope, user_scope
+            )
+        )
         return self.guardrail_service.plan(
             error_text=error_text,
             context=context,
@@ -333,6 +380,7 @@ class IssueMemoryApp:
     def issue_review_queue(
         self, *, status: str = "pending", limit: int = 20
     ) -> dict[str, Any]:
+        (status,) = self._redact(status)
         rows = self.store.list_review_queue(status=status, limit=limit)
         return {
             "status": status or "all",
@@ -343,6 +391,7 @@ class IssueMemoryApp:
     def issue_review_resolve(
         self, *, review_id: int, decision: str, note: str = ""
     ) -> dict[str, Any]:
+        decision, note = self._redact(decision, note)
         item = self.store.resolve_review_item(
             review_id=review_id, decision=decision, note=note
         )
@@ -375,6 +424,7 @@ class IssueMemoryApp:
     def issue_recent(
         self, *, limit: int = 5, project_scope: str = ""
     ) -> dict[str, Any]:
+        (project_scope,) = self._redact(project_scope)
         rows = self.store.recent_patterns(limit=limit, project_scope=project_scope)
         compact = [
             {
@@ -398,6 +448,7 @@ class IssueMemoryApp:
         limit: int = 5,
         session_id: str = "",
     ) -> dict[str, Any]:
+        query, project_scope, session_id = self._redact(query, project_scope, session_id)
         rows, event_meta = self.matcher.search(
             query=query,
             project_scope=project_scope,

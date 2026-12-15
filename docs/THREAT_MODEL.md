@@ -34,10 +34,13 @@ The memory follows a five-stage path. Each arrow is a boundary.
    comes from the coding agent, which in turn copies it from terminal output,
    files and web pages. Nothing in it is trusted. The MCP server has no caller
    authentication: any process that can start it over stdio can call all tools.
-2. **Sanitization and redaction.** Inline secrets are removed from every stored
-   free-text field and from the logged query before they reach the database
-   (`src/codex_issue_memory/security.py`, applied in
-   `services/record_service.py` `RecordService.record` and in `storage.py`).
+2. **Sanitization and redaction.** Secrets in the recognised formats listed
+   under [Secret leakage](#1-secret-leakage) are removed from every
+   caller-supplied string argument that is stored, and from every column of the
+   logged query, before the query profile is built and before anything reaches
+   the database (`src/codex_issue_memory/security.py`, applied in `app.py`,
+   `services/record_service.py`, `services/preference_service.py` and
+   `storage.py`). A secret in any other format is stored as given.
 3. **Validation and provenance gate.** A record that would merge into an
    existing pattern with low certainty is stored as `provisional` and queued for
    review (`services/consolidation_service.py`, `requires_review`). There is no
@@ -61,45 +64,104 @@ sessions.
 
 - **Status: mitigated (for new writes).**
 - **Mitigation.** `security.sanitize_text` redacts, anywhere in free text:
-  vendor token prefixes (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`,
-  `glpat-`, `sk-`, `sk_live_`/`sk_test_`, `AKIA`/`ASIA`, `xox?-`, `AIza`, `hf_`),
-  JWTs, URL userinfo passwords (`scheme://user:password@host`), environment-style
-  assignments of secret variables (`*_SECRET`, `*_TOKEN`, `*_PASSWORD`,
-  `*_PWD`, `SECRET=`, `TOKEN=`, ...; every `*_KEY` is redacted unless its full
-  name is on an allowlist of known identifiers such as `PRIMARY_KEY`,
-  `CACHE_KEY` or `SORT_KEY`, and even an allowlisted name is redacted when its
-  value is 24 or more base64-like characters that is not a plain path, so
-  `HMAC_KEY=...` and `SSH_KEY=...` are redacted while `PRIMARY_KEY=id`,
-  `CACHE_KEY=user:42` and the shell's `PWD=/srv/app` stay
-  readable), `token: <value>` with a value of 12 or
-  more characters containing a digit, `Bearer` and `Authorization` values,
-  `password=`/`api_key=`/`client_secret=`-style pairs and PEM private keys.
-  A long bare token with none of these anchors is redacted only when it is a
-  whole JSON value (for example in `env_json`), so ordinary error text and fixes
-  are not mangled. Redaction runs on every free-text argument of
-  `issue_record_resolution` before anything is derived from it, on feedback
-  notes, preference instructions, review notes and session-memory values, and on
-  the query text, normalized query, command and path tokens written to
-  `retrieval_events`.
+  - **Vendor token prefixes:** `ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`,
+    `github_pat_`, `glpat-`, `sk-`, `sk_live_`/`sk_test_`, `AKIA`/`ASIA`, `xox?-`,
+    `AIza`, `hf_`, and JWTs. Exception: an `sk-` run of lowercase letters and
+    hyphens that is a whole path segment (between two `/` or `\`, as in `/srv/models/sk-classifier-production-weights/`) is kept.
+  - **Private-key blocks:** `-----BEGIN ... PRIVATE KEY-----` (PEM, OpenSSH, PGP
+    `PRIVATE KEY BLOCK`) up to the END line, or to the end of the text when the
+    END line is missing.
+  - **URL userinfo:** in `scheme://user:password@host` the password, up to the
+    last `@` of the URL, so a raw `@` or `/` in it is covered; in
+    `scheme://token@host` the token. Kept: a plain user name with no password
+    (lowercase, at most 20 characters and 3 digits, as in `ssh://git@host`), an
+    `@` after a `/`, `?` or `#` in the user part (a path or query, as in
+    `https://registry.npmjs.org/@scope/pkg`), and `host:port/...@...`.
+  - **Secret-named keys** followed by `=` or `:` (not `==`, `=>` or `::`), in any
+    case, with the name bare or quoted (`DB_PASSWORD=`, `db_password:`,
+    `"password":`, `'api_key':`, `\"token\":`). A name is secret when its last
+    `_`/`-` word is SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL(S) or AUTHORIZATION,
+    or PWD after a prefix (`MYSQL_PWD`; a bare `PWD` is the working directory), or
+    when it ends in PASSWORD, PASSWD, SECRET, TOKEN or APIKEY (`PGPASSWORD`,
+    `clientSecret`, `accessToken`). Every `*_KEY` is redacted unless its full name
+    is on an allowlist of identifiers (`PRIMARY_KEY`, `CACHE_KEY`, `SORT_KEY`,
+    ...), and even then when the value is 24 or more base64-like characters of
+    at least two character classes that is not a path (`/`, `./`, `~`). A bare
+    `token` (not `TOKEN`) needs a value of 12 or more characters with a digit.
+    The whole value is redacted: a quoted value up to its closing quote (to the
+    end of the line if there is none), an unquoted value up to whitespace or a
+    quote, so a `,` or `;` inside it does not stop it. An `Authorization` value
+    loses its scheme and credential together (`Authorization: [REDACTED]`); a
+    `Digest` value is redacted to the end of the line.
+  - **`Bearer <credential>`** anywhere.
+- **Not treated as a secret (left unchanged).** A value that is a SQL or format
+  placeholder (`?`, `:name`, `%s`, `%(name)s`, `$1`), `None`, `null`, `nil`,
+  `undefined`, `true`, `false`, or `[REDACTED...]`; after `name:` (both unquoted)
+  or after `bearer`, one word from a fixed list of prose words (`too`,
+  `missing`, `invalid`, `required`, `token`, `failed`, ...; see `_PROSE_WORDS`),
+  so `invalid password: too short` and `missing bearer token` stay readable;
+  the list also holds the type names `str`, `bytes`, `string`, `SecretStr`,
+  `Any` and `Optional[str]`, so `def f(db_password: str)` stays readable.
+- **JSON (`env_json`)** goes through `sanitize_json_text`, which keeps it valid
+  JSON. A value is redacted when its key is secret-named by the rule above (or by
+  the older key rule: `pass`, `secret`, `token`, `api_key`, `authorization`,
+  `credential`, `private_key` as a word of the key), when free-text redaction
+  changes it, or when the whole value is a vendor token or 24 or more
+  `[A-Za-z0-9_-]` characters. Kept: a readable identifier (lowercase words of
+  letters or of digits joined by `_`, `-` or `.`, such as
+  `research_environment_2024`) and a hex revision of 7 to 64 characters under a
+  key with a COMMIT, SHA, REV or REVISION word (`GIT_COMMIT`).
+- **Where it runs.** On every caller-supplied string argument of every MCP
+  tool, in `app.py` (and again in `RecordService.record` and
+  `PreferenceService.set_rule` for callers that use the services directly),
+  before anything is derived from it. So the stored tags, repository name,
+  entity slots, fingerprints, variant keys, preference conditions and every
+  column of `retrieval_events` are built from redacted text, and a read-only
+  lookup (`issue_list_preferences`, `issue_guardrails`, `issue_recent`) uses the
+  same redacted key as the stored row. `storage.py` redacts the logged query
+  fields and notes once more. Arguments with a fixed vocabulary
+  (`feedback_type`, `actor`, `mode`, `decision`) are redacted and then rejected
+  unless they are a known value.
 - **Tests.** `tests/test_memory_security.py`:
-  `test_sanitize_text_redacts_inline_secrets`,
-  `test_secrets_are_redacted_in_every_stored_field_and_logged_query` (reads every
-  text cell of every table back from SQLite),
-  `test_sanitize_text_leaves_ordinary_error_text_unchanged` (false-positive
-  corpus); `tests/test_ops.py` (`env_json`, verification output, notes).
+  `test_sanitize_text_redacts_inline_secrets`, `test_extra_secret_formats_are_redacted`,
+  `test_authorization_scheme_is_redacted_with_the_credential`,
+  `test_truncated_key_block_is_redacted_to_the_end_of_the_text`,
+  `test_sanitize_text_leaves_ordinary_error_text_unchanged` and
+  `test_newer_rule_ordinary_text_is_unchanged` (false-positive corpus, including the
+  thresholds of the allowlisted `*_KEY` rule),
+  `test_json_keys_use_the_free_text_name_rule`,
+  `test_json_identifiers_are_kept_and_opaque_values_are_not`,
+  `test_secrets_are_redacted_in_every_stored_field_and_logged_query`;
+  `tests/test_redaction_every_field.py` seeds every caller-supplied string of
+  every MCP tool with each of 18 secret formats and reads every cell of every
+  table (FTS tables included) and the raw bytes of every file under the store
+  root, and also pins that a non-secret `env_json` keeps its fingerprint, that
+  the vocabulary arguments reject a seeded value and that a lookup by a
+  secret-bearing `repo_name` still finds the redacted stored rule;
+  `tests/test_ops.py` (`env_json`, verification output, notes).
 - **Residual.**
-  - Rows written before this redaction existed are not rewritten. No maintenance
-    command rewrites stored rows. To find affected rows, query a copy of the
-    database read-only, for example
+  - Rows written before this redaction existed, or before a format was added,
+    are not rewritten. No maintenance command rewrites stored rows. To find
+    affected rows, query a copy of the database read-only, for example
     `sqlite3 "file:/path/to/issue_memory.sqlite3?mode=ro" "SELECT id FROM issue_episodes WHERE raw_error LIKE '%ghp_%'"`;
     to be rid of them, delete the affected patterns from a copy you control or
     start a new database (`ISSUE_MEMORY_DB_PATH`), and remember that older
     backups still hold them.
-  - A secret with no recognisable prefix, key name or URL position (for example
-    a random password written as plain prose) is not detected.
+  - Not detected: a secret with no recognisable prefix, key name or URL position
+    (for example a random password written as plain prose); a value after a
+    name not covered above (`MYSQL_PASS=`, `pass=`, `api_secret_value=`); a flag form with no `=` (`--password X`, `curl -u user:pass`);
+    a cookie (`Cookie:`, `Set-Cookie:`); a password whose first characters are
+    digits followed by `/` in a URL (read as a port); a plain lowercase user name
+    used as a token in a URL; a lowercase value made only of letter words joined
+    by `_`, `-` or `.` in JSON.
+  - Over-redaction is possible: an unquoted value runs to the next whitespace,
+    and an unknown word after `Authorization:` is redacted with the word after it.
   - `ISSUE_MEMORY_ENABLE_REDACTION=0` turns redaction off.
-  - The query is held unredacted in process memory while it is matched; only
-    what is written to disk is redacted.
+  - The arguments are held unredacted in process memory until the tool
+    redacts them at entry. Code that builds a query profile itself and calls
+    `IssueMatcher` or `storage.log_retrieval_event` directly (not through an MCP
+    tool) bypasses this entry redaction; `storage.py` then redacts only the
+    query text, normalized query, command and path columns.
 
 ### 2. File permissions
 
@@ -168,11 +230,17 @@ that the agent later reads as an instruction.
   `command_and_output_reported`), computed at read time from the stored
   verification command and output, and `evidence.server_checked`, which is always
   `false`. A caller can see that a fix was recorded without a command or output.
+  The label is defined for text values: a value counts as reported when it has a
+  character other than space, `\t`, `\n`, `\v`, `\f` and `\r` (Unicode spaces
+  count as content), and the Python rule and the SQL rule agree on this set. A
+  BLOB written by direct SQL is outside the definition; no MCP tool writes one.
 - **Tests.** `tests/test_evidence_label.py`:
   `test_evidence_level_from_stored_fields`,
   `test_four_records_show_their_level_in_record_match_and_get`,
   `test_variant_takes_its_strongest_episode_and_raw_sql_rows_are_labelled`,
-  `test_search_results_carry_the_label`.
+  `test_search_results_carry_the_label`,
+  `test_blank_set_is_the_six_ascii_whitespace_characters`,
+  `test_python_and_sql_rules_agree_on_every_blank_grid_pair`.
 - **Residual.** The server runs nothing and cannot tell a real command output
   from an invented one; a fix recorded with a command and an output is still
   only what the caller reported. A fix whose label is `none` is still returned

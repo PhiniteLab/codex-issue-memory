@@ -334,3 +334,156 @@ def test_security_policy_links_the_threat_model() -> None:
         "file permissions",
     ):
         assert heading in threat_model, heading
+
+
+# Further secret formats. Kept apart from
+# SECRET_PROBES because a truncated key block is redacted to the end of the text
+# and would hide the probes joined after it in the store-level test.
+EXTRA_SECRET_PROBES: list[tuple[str, str]] = [
+    # B1: secret names in any case, glued names, YAML keys.
+    ("connect failed: db_password=Hunter2Canary01", "Hunter2Canary01"),
+    ("Db_Password=Hunter2Canary02 rejected", "Hunter2Canary02"),
+    ("openai_api_key=lowerKey12345", "lowerKey12345"),
+    (
+        "[default]\naws_secret_access_key = wJalrXUtnFEMI/K7MDENG/bPxRfiCYCANARY05",
+        "wJalrXUtnFEMI/K7MDENG/bPxRfiCYCANARY05",
+    ),
+    ("aws_session_token=FwoGZXIvYXdzEJrSessionCanary", "FwoGZXIvYXdzEJrSessionCanary"),
+    ("database:\n  db_password: YamlCanary19", "YamlCanary19"),
+    ("jwt_secret = 'JwtCanary03value'", "JwtCanary03value"),
+    ("hmac_key=HmacCanary04value", "HmacCanary04value"),
+    ("secret_key = 'django-insecure-DjCanary36'", "DjCanary36"),
+    ("PGPASSWORD=PgCanary08 psql -h db -U app", "PgCanary08"),
+    ("const cfg = {clientSecret: 'CamelCanary41x'}", "CamelCanary41x"),
+    ("TOKEN=abc", "abc"),
+    # B2: quoted keys (JSON, Python dict reprs).
+    ('request body {"password": "JsonCanary15pw"} rejected', "JsonCanary15pw"),
+    ('{"OPENAI_API_KEY": "JsonCanary16abc"}', "JsonCanary16abc"),
+    ('{"api_key":"JsonCanary17xyz"}', "JsonCanary17xyz"),
+    ("settings={'password': 'ReprCanary18', 'user': 'app'}", "ReprCanary18"),
+    ('{"token": "abc123def456ghi789"}', "abc123def456ghi789"),
+    ('{\\"password\\": \\"EscapedCanary42\\"}', "EscapedCanary42"),
+    # M5: the scheme and the credential of an Authorization header.
+    (
+        "curl -H 'Authorization: Basic Q2FuYXJ5MTA6aHVudGVyMnB3ZA==' https://api.example.com",
+        "Q2FuYXJ5MTA6aHVudGVyMnB3ZA==",
+    ),
+    ("authorization: token GhCanary11opaquevalue", "GhCanary11opaquevalue"),
+    ("Proxy-Authorization: Custom CustomCanary43", "CustomCanary43"),
+    ('Authorization: Digest username="bob", response="DigestCanary44"', "DigestCanary44"),
+    ("Authorization: OpaqueCanary45", "OpaqueCanary45"),
+    ("bearer Zx9OpaqueBearer0123", "Zx9OpaqueBearer0123"),
+    # M6: PGP key blocks and key blocks with no END line (fail closed to the end).
+    (
+        "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBGCanaryPgp21xyz\n-----END PGP PRIVATE KEY BLOCK-----",
+        "lQOYBGCanaryPgp21xyz",
+    ),
+    (
+        "ssh: could not parse key file: -----BEGIN OPENSSH PRIVATE KEY-----\n"
+        "b3BlbnNzaC1rZXktdjEAPEMCANARY13zz\nAAAAMwAAAAtzc2gtZWQyNTUxOQAAACBb",
+        "AAAAMwAAAAtzc2gtZWQyNTUxOQAAACBb",
+    ),
+    # C1: URL userinfo with no colon, raw "@" or "/" in the password.
+    ("git clone https://TokCanary32opaque9@github.com/org/repo.git", "TokCanary32opaque9"),
+    ("postgres://app:p@ssUrlCanary33@db.internal:5432/app", "ssUrlCanary33"),
+    ("https://user:pa/ssUrlCanary9@host.example/x", "ssUrlCanary9"),
+    # C1: quoted values with spaces, values cut at "," or ";".
+    ('DB_PASSWORD="correct horse QuoteCanary29 staple"', "horse QuoteCanary29 staple"),
+    ('DB_PASSWORD="unterminated TailCanary46', "TailCanary46"),
+    ("DB_PASSWORD=abc,CommaCanary30", "CommaCanary30"),
+    ("API_TOKEN=ab;SemiCanary31", "SemiCanary31"),
+    # A second URL inside the same run (a query parameter, a comma-separated list).
+    ("https://proxy.example/fetch?url=https://user:Pw9secretQ@host/x", "Pw9secretQ"),
+    ("--find-links=https://pypi.org/simple,https://user:Pw9secretL@private/simple", "Pw9secretL"),
+    # A key as a path segment is redacted unless the segment is lowercase words.
+    ("/v1/keys/sk-proj-Ab3dE5fG7hI9jK1lM3nO5p/revoke", "Ab3dE5fG7hI9jK1lM3nO5p"),
+    # Thresholds of the "looks like a secret" test for allowlisted *_KEY names
+    # (validation mutants SE3, SE6): 24+ characters, two character classes.
+    ("CACHE_KEY=abcdefghijklmnopqrstuvwx1234", "abcdefghijklmnopqrstuvwx1234"),
+    ("CACHE_KEY=abcdefghijklmnopqrstuv12", "abcdefghijklmnopqrstuv12"),
+]
+
+# Ordinary text that one of the newer rules could hit; each must stay unchanged.
+NEWER_RULE_FALSE_POSITIVES: list[str] = [
+    "HTTPError: 401 Unauthorized: missing bearer token in request",
+    "ValueError: invalid password: too short (minimum 12 characters)",
+    "requests.Request(headers={'Accept': 'json'}, authorization=None)",
+    "authorization: failed for user bob",
+    "sqlite3.IntegrityError while executing: UPDATE users SET password = ? WHERE id = ?",
+    "UPDATE users SET password=:password WHERE id=:id",
+    "cursor.execute('UPDATE users SET password = %s WHERE id = %s', (new, uid))",
+    "api_key=None",
+    "verify_token=False",
+    "if password == expected: return True",
+    "password_required: true",
+    "max_tokens: 512",
+    "/srv/models/sk-classifier-production-weights/v2.pt",
+    "def connect(db_password: str, api_key: str | None = None) -> None:",
+    "def login(token: Optional[str] = None, secret: SecretStr = SECRET) -> bool:",
+    "interface Config { password: string; apiKey: string }",
+    "http://localhost:8080/pkg@1.2.3",
+    "pip install git+https://github.com/org/repo.git@v1.2.3",
+    "https://registry.npmjs.org/@scope/pkg",
+    "https://www.npmjs.com/package/@types/node",
+    "ssh://deploy-bot@git.example.com/srv/repo.git",
+    "token: expected",
+    "token=abcdefghij1",
+    "DB_PASSWORD=[REDACTED]",
+    "Authorization: [REDACTED]",
+    # Allowlisted *_KEY values below the secret-like thresholds (SE3, SE4, SE6).
+    "CACHE_KEY=abcdefghijklmnopqrstu12",
+    "CACHE_KEY=abcdefghijklmnopqrstuvwxyzab",
+    "CACHE_KEY=/var/cache/app/v2/index0001.bin",
+]
+
+
+@pytest.mark.parametrize(("text", "secret"), EXTRA_SECRET_PROBES)
+def test_extra_secret_formats_are_redacted(text: str, secret: str) -> None:
+    redacted = sanitize_text(text)
+    assert secret not in redacted
+    assert "[REDACTED" in redacted
+    assert sanitize_text(redacted) == redacted
+
+
+@pytest.mark.parametrize("text", NEWER_RULE_FALSE_POSITIVES)
+def test_newer_rule_ordinary_text_is_unchanged(text: str) -> None:
+    assert sanitize_text(text) == text
+
+
+def test_authorization_scheme_is_redacted_with_the_credential() -> None:
+    redacted = sanitize_text("Authorization: Basic Q2FuYXJ5MTA6aHVudGVyMnB3ZA==")
+    assert redacted == "Authorization: [REDACTED]"
+
+
+def test_truncated_key_block_is_redacted_to_the_end_of_the_text() -> None:
+    redacted = sanitize_text("before -----BEGIN RSA PRIVATE KEY-----\nMIIEabc\nmore")
+    assert redacted == "before [REDACTED_PRIVATE_KEY]"
+
+
+def test_json_keys_use_the_free_text_name_rule() -> None:
+    from codex_issue_memory.security import sanitize_json_text
+
+    secret = {"HMAC_KEY": "Rr2hmacvalue0001", "DB_PWD": "Rr1hunter2", "PGPASSWORD": "Rr1pgpw"}
+    redacted = json.loads(sanitize_json_text(json.dumps(secret)))
+    assert redacted == {key: "[REDACTED]" for key in secret}
+    kept = {"PRIMARY_KEY": "id", "SORT_KEY": "name", "PWD": "/srv/app"}
+    assert json.loads(sanitize_json_text(json.dumps(kept))) == kept
+
+
+def test_json_identifiers_are_kept_and_opaque_values_are_not() -> None:
+    from codex_issue_memory.security import sanitize_json_text
+
+    kept = {
+        "CONDA_DEFAULT_ENV": "research_environment_2024",
+        "GIT_COMMIT": "385d202abcdef0123456789abcdef0123456789a",
+        "QUEUE": "task-runner-queue-processor-worker",
+    }
+    assert json.loads(sanitize_json_text(json.dumps(kept))) == kept
+    opaque = {
+        "NOTE": "aB3dE5fG7hI9jK1lM3nO5pQ7",
+        "BUILD_ID": "385d202abcdef0123456789abcdef0123456789a",
+        "LABEL": "k9x2m4p7q1w8e3r6t5y0u2i4o",
+    }
+    assert json.loads(sanitize_json_text(json.dumps(opaque))) == {
+        key: "[REDACTED]" for key in opaque
+    }

@@ -276,3 +276,64 @@ def test_label_costs_at_most_one_query_per_match_call(
     original(pairs)
     queries = [s for s in statements if s.lstrip().upper().startswith("SELECT")]
     assert len(queries) == 1, statements
+
+
+# Blank characters: Python and SQL must agree on the same value grid. The rule
+# is defined for TEXT values (no MCP tool writes a BLOB); the blank set is the
+# six ASCII characters space, \t, \n, \v, \f, \r. Any other character, including
+# Unicode spaces and the ASCII separators \x1c-\x1f, counts as content.
+BLANK_GRID = (
+    "",
+    " ",
+    "\t",
+    "\n",
+    "\r",
+    "\x0b",
+    "\x0c",
+    " \t\r\n\x0b\x0c ",
+    "\x1c",
+    "\x1f",
+    "\x85",
+    "\xa0",
+    " ",
+    "　",
+    "﻿",
+    "a",
+    " ok ",
+)
+
+
+def test_blank_set_is_the_six_ascii_whitespace_characters() -> None:
+    from codex_issue_memory.storage import evidence_level
+
+    for blank in " \t\n\r\x0b\x0c":
+        assert evidence_level("", blank) == "none", repr(blank)
+    for content in ("\x1c", "\x1f", "\x85", "\xa0", " ", "　", "﻿"):
+        assert evidence_level("", content) == "output_reported", repr(content)
+        assert evidence_level(content, "") == "command_reported", repr(content)
+
+
+def test_python_and_sql_rules_agree_on_every_blank_grid_pair() -> None:
+    from codex_issue_memory.storage import (
+        EVIDENCE_LEVELS,
+        _SQL_EVIDENCE_RANK,
+        evidence_level,
+    )
+
+    conn = sqlite3.connect(":memory:")
+    try:
+        conn.execute("CREATE TABLE e (verification_command TEXT, verification_output TEXT)")
+        pairs = [(c, o) for c in BLANK_GRID for o in BLANK_GRID]
+        conn.executemany("INSERT INTO e VALUES (?, ?)", pairs)
+        rows = conn.execute(
+            f"SELECT verification_command, verification_output, {_SQL_EVIDENCE_RANK} FROM e"
+        ).fetchall()
+    finally:
+        conn.close()
+    assert len(rows) == len(BLANK_GRID) ** 2
+    mismatches = [
+        (c, o, EVIDENCE_LEVELS[rank], evidence_level(c, o))
+        for c, o, rank in rows
+        if EVIDENCE_LEVELS[rank] != evidence_level(c, o)
+    ]
+    assert mismatches == []

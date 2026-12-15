@@ -66,17 +66,26 @@ class RecordResolutionService:
             raw_error,
             canonical_fix,
             prevention_rule,
+            project_scope,
+            user_scope,
             canonical_symptom,
             verification_steps,
+            tags,
+            error_family,
+            root_cause_class,
             context,
             file_path,
             command,
+            domain,
             stack_excerpt,
-            env_json,
+            repo_name,
+            git_commit,
+            session_id,
             verification_command,
             verification_output,
             resolution_notes,
             patch_summary,
+            patch_hash,
         ) = (
             sanitize_text(value, enabled=redaction)
             for value in (
@@ -84,19 +93,30 @@ class RecordResolutionService:
                 raw_error,
                 canonical_fix,
                 prevention_rule,
+                project_scope,
+                user_scope,
                 canonical_symptom,
                 verification_steps,
+                tags,
+                error_family,
+                root_cause_class,
                 context,
                 file_path,
                 command,
+                domain,
                 stack_excerpt,
-                env_json,
+                repo_name,
+                git_commit,
+                session_id,
                 verification_command,
                 verification_output,
                 resolution_notes,
                 patch_summary,
+                patch_hash,
             )
         )
+        # env_json is JSON: redact per value so it stays valid JSON.
+        env_json = sanitize_json_text(env_json, enabled=redaction)
         extra_tags = parse_tag_string(tags)
         sanitized_raw_error = sanitize_text(
             raw_error, enabled=self.store.settings.enable_redaction, max_chars=8000

@@ -148,7 +148,7 @@ recent = app.issue_recent(limit=5, project_scope="my-repo")
 
 ## Recording resolutions
 
-Use `issue_record_resolution` only after the fix is verified and worth reusing. The server does not check that a fix was verified; it stores what it is given, so the caller decides. The stored `outcome` is `"verified"` for every recorded fix: it is the caller's statement, not a result the server produced. Pass `verification_command` and `verification_output` when you have them; they decide the `evidence` label below. Secrets that appear in the text (tokens, passwords, keys) are redacted before they are stored, and rows written before that redaction existed are not rewritten (see [THREAT_MODEL.md](THREAT_MODEL.md)).
+Use `issue_record_resolution` only after the fix is verified and worth reusing. The server does not check that a fix was verified; it stores what it is given, so the caller decides. The stored `outcome` is `"verified"` for every recorded fix: it is the caller's statement, not a result the server produced. Pass `verification_command` and `verification_output` when you have them; they decide the `evidence` label below. Secrets in the recognised formats (vendor tokens such as `ghp_` or `sk-`, private-key blocks, URL userinfo, `Authorization` and `Bearer` credentials, and the values of secret-named keys such as `DB_PASSWORD=`, `db_password:` or `"api_key":` in any case) are redacted from every string argument of `issue_record_resolution`, `issue_match`, `issue_search` and `issue_set_preference`, and from feedback and review notes, before they are stored. A secret in any other format (for example a bare password in prose, `--password X` or a cookie) is stored as given. Rows written before a format was covered are not rewritten. The full rule set, what is not redacted and how to find old rows are in [THREAT_MODEL.md](THREAT_MODEL.md#1-secret-leakage).
 
 Strong write-backs are:
 
@@ -199,7 +199,7 @@ Internally, the write path stores a pattern, a context-specific variant, and an 
 | `output_reported` | an output, no command |
 | `command_and_output_reported` | both |
 
-A match takes the strongest level among the episodes of its variant, or of its pattern when it has no variant. The level is computed when the response is built, so episodes stored before the label existed are labelled the same way. `server_checked` is always `false`: the server never runs a command and cannot tell that a reported output is real. Treat the label as a statement about what was reported. The behaviour is pinned by `tests/test_evidence_label.py`.
+A match takes the strongest level among the episodes of its variant, or of its pattern when it has no variant. The level is computed when the response is built, so episodes stored before the label existed are labelled the same way. `server_checked` is always `false`: the server never runs a command and cannot tell that a reported output is real. Treat the label as a statement about what was reported. The label is defined for text values: a command or output counts as reported when it holds a character other than space, tab, newline, vertical tab, form feed and carriage return. A value written as a BLOB by direct SQL is outside this definition. The behaviour is pinned by `tests/test_evidence_label.py`.
 
 ## Submitting feedback
 

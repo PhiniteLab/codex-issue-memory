@@ -19,11 +19,13 @@ _SECRET_VALUE_RE = re.compile(
     r"^(?:sk-[A-Za-z0-9]{8,}|ghp_[A-Za-z0-9]{12,}|xox[baprs]-[A-Za-z0-9\-]{10,}|AKIA[0-9A-Z]{8,}|AIza[0-9A-Za-z\-_]{20,}|eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+)$"
 )
 
-# Inline secrets inside free text. Each pattern is anchored on a vendor token
-# prefix, a secret-named key followed by ``=`` or ``:``, or URL userinfo, so
-# ordinary error text and code (``primary_key=True``, ``KeyError: 'token'``,
-# hashes, UUIDs) is left as it is. A bare long token with no such anchor is
-# only redacted as a whole JSON value (``_looks_secret_value``).
+# Inline secrets inside free text. Each rule is anchored on a vendor token
+# prefix, a private-key block, URL userinfo, a secret-named key followed by
+# ``=`` or ``:`` (any case, quoted or not), or the word ``bearer``, so ordinary
+# error text and code (``primary_key=True``, ``KeyError: 'token'``, hashes,
+# UUIDs) is left as it is. A bare long token with no such anchor is only
+# redacted as a whole JSON value (``_looks_secret_value``). docs/THREAT_MODEL.md
+# lists the rules and what they do not cover.
 _NOT_ALNUM_BEFORE = r"(?<![A-Za-z0-9])"
 _INLINE_TOKEN_RE = re.compile(
     _NOT_ALNUM_BEFORE
@@ -40,24 +42,35 @@ _INLINE_TOKEN_RE = re.compile(
     + r"|eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}"  # JWTs
     + r")"
 )
-# Environment-style assignment of a variable whose name ends in a secret word
-# (SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL[S]), in ``_PWD`` or in ``_KEY``:
-# OPENAI_API_KEY=..., AWS_SECRET_ACCESS_KEY=..., GITHUB_TOKEN: ..., DB_PASSWORD='...'.
-# A bare ``PWD`` is the shell's working directory, not a secret, and is not
-# matched. ``_redact_env_assignment`` applies the ``*_KEY`` allowlist below.
-_ENV_SECRET_RE = re.compile(
-    r"(?<![A-Za-z0-9_])((?:[A-Z][A-Z0-9]*_)*(?:[A-Z0-9]+_(?:KEY|PWD)|SECRET|TOKEN|PASSWORD|PASSWD|CREDENTIALS?))"
-    r"(\s*[:=]\s*)([\"']?)([^\s\"',;]+)"
+# A private-key block (PEM, OpenSSH, PGP ``PRIVATE KEY BLOCK``). With no END
+# line (a truncated paste) the rest of the text is redacted.
+_PRIVATE_KEY_RE = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----.*?"
+    r"(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)",
+    re.IGNORECASE | re.DOTALL,
 )
-# An underscore-separated word of the variable name that makes the value a secret.
-_ENV_SECRET_WORDS = frozenset(
-    {"SECRET", "TOKEN", "PASSWORD", "PASSWD", "PWD", "CREDENTIAL", "CREDENTIALS"}
+# ``name`` followed by ``=`` or ``:`` (not ``==``, ``=>`` or ``::``); the name
+# may be quoted (``"password":``, ``'api_key':``, ``\"token\":``).
+# ``_name_policy`` decides whether the name holds a secret.
+_ASSIGNMENT_RE = re.compile(
+    r"(?<![A-Za-z0-9_])(?P<quote>\\?[\"']?)(?P<name>[A-Za-z][A-Za-z0-9_\-]*)(?P=quote)"
+    r"(?P<sep>\s*(?::(?!:)|=(?![=>]))\s*)"
 )
+_UNQUOTED_VALUE_RE = re.compile(r"[^\s\"']*")
+# The last word of a name (split on ``_``/``-``, upper-cased) that makes the
+# value a secret. ``PWD`` counts only after a prefix (``MYSQL_PWD``): a bare
+# ``PWD`` is the shell's working directory.
+_SECRET_WORDS = frozenset(
+    {"SECRET", "TOKEN", "PASSWORD", "PASSWD", "CREDENTIAL", "CREDENTIALS"}
+)
+# A glued last word ending in one of these is a secret name too
+# (``PGPASSWORD``, ``clientSecret``, ``accessToken``, ``apiKey``).
+_GLUED_SECRET_ENDINGS = ("PASSWORD", "PASSWD", "SECRET", "TOKEN", "APIKEY")
 # A ``*_KEY`` value is redacted by default: the name list of secret keys is open
-# ended (HMAC_KEY, SSH_KEY, STRIPE_KEY, ...). Only these full names are known
-# identifiers or cache keys; their value is still redacted when it looks like a
-# secret (``_looks_secret_blob``). A prefixed name (``APP_CACHE_KEY``) is not on
-# the list and is redacted.
+# ended (HMAC_KEY, SSH_KEY, STRIPE_KEY, ...). Only these full names (compared
+# upper-cased) are known identifiers or cache keys; their value is still
+# redacted when it looks like a secret (``_looks_secret_blob``). A prefixed name
+# (``APP_CACHE_KEY``) is not on the list and is redacted.
 _ENV_KEY_ALLOWLIST = frozenset(
     {
         "PRIMARY_KEY", "FOREIGN_KEY", "SORT_KEY", "CACHE_KEY", "PARTITION_KEY",
@@ -67,18 +80,71 @@ _ENV_KEY_ALLOWLIST = frozenset(
         "TRANSLATION_KEY", "I18N_KEY",
     }
 )  # fmt: skip
+# A value that is not a secret whatever the name: a SQL or format placeholder
+# (``?``, ``:name``, ``%s``, ``%(name)s``, ``$1``), a null or boolean literal,
+# or a value already redacted.
+_PLACEHOLDER_RE = re.compile(
+    r"\?|:[A-Za-z_]\w*|%s|%\([A-Za-z_]\w*\)s|\$\d+"
+    r"|(?i:none|null|nil|undefined|true|false)|\[REDACTED[A-Z_]*\]"
+)
+# After ``name:`` (a colon, name and value unquoted) or after ``bearer``, one of
+# these words is prose (``invalid password: too short``, ``missing bearer token``)
+# or a type annotation (``db_password: str``), not a credential. Any other word
+# is redacted.
+_PROSE_WORDS = frozenset(
+    """a an the is are was were be been not no must should cannot can could does
+    did do has have had too required missing invalid incorrect wrong expired empty
+    unknown unset denied rejected failed failure mismatch expected provided given
+    needed needs for of to in on at with from by field value length format token
+    tokens header scheme auth authentication authorization credentials credential
+    error ok valid changed updated reset str bytes string secretstr any
+    optional[str] optional[secretstr]""".split()
+)
+# Authorization schemes whose credential follows as the next word.
+_AUTH_SCHEMES = frozenset(
+    {"basic", "bearer", "token", "negotiate", "ntlm", "bot", "apikey", "key", "hoba", "mutual"}
+)
+_SCHEME_WORD_RE = re.compile(r"[A-Za-z][A-Za-z0-9\-]*")
+_BEARER_RE = re.compile(r"(?i)(?<![A-Za-z0-9])(bearer\s+)([A-Za-z0-9\-._~+/=]+)")
 # 24+ base64 / base64url characters: no space, colon (so no ``scheme://``) or comma.
 _BLOB_VALUE_RE = re.compile(r"[A-Za-z0-9_\-+=/.]{24,}")
-# A bare lowercase ``token: <value>`` keeps prose such as ``token: expected``
-# by requiring a value of 12+ characters with a digit in it.
-_TOKEN_FIELD_RE = re.compile(
-    r"(?i)(?<![A-Za-z0-9])((?:auth[_\-]?|bearer[_\-]?|private[_\-]?|personal[_\-]?access[_\-]?)?token)"
-    r"(\s*[:=]\s*)([\"']?)(?=[^\s\"',;]*\d)([^\s\"',;]{12,})"
+# ``scheme://`` and the rest of the URL up to whitespace, a quote, ``<>`` or
+# the next ``scheme://`` (``?url=https://u:p@h``, ``a,https://u:p@h``).
+_URL_RE = re.compile(
+    r"(?i)(?<![A-Za-z0-9+.\-])([a-z][a-z0-9+.\-]*://)"
+    r"((?:(?![a-z][a-z0-9+.\-]*://)[^\s\"'<>])+)"  # stops before a second ``scheme://``
 )
-# scheme://user:password@host -> the password part.
-_URL_USERINFO_RE = re.compile(
-    r"(?i)\b([a-z][a-z0-9+.\-]*://[^\s/:@\"']+:)([^\s/@\"']+)(@)"
-)
+# A user name with no password (``ssh://git@host``) that is not a token.
+_PLAIN_USER_RE = re.compile(r"[a-z][a-z0-9._\-]{0,19}")
+# A readable identifier in a JSON value: lowercase words of letters only or
+# digits only, joined by ``_``, ``-`` or ``.`` (``research_environment_2024``).
+_IDENTIFIER_VALUE_RE = re.compile(r"[a-z]+(?:[_\-.](?:[a-z]+|[0-9]+))+")
+_HEX_VALUE_RE = re.compile(r"[0-9a-f]{7,64}")
+# Name words of a JSON key whose hex value is a revision, not a secret.
+_REVISION_WORDS = frozenset({"COMMIT", "SHA", "REV", "REVISION"})
+
+
+def _name_words(name: str) -> list[str]:
+    return [word for word in re.split(r"[_\-]+", name.upper()) if word]
+
+
+def _name_policy(name: str) -> str | None:
+    """How a value under ``name`` is judged: ``None`` for a name that holds no secret."""
+    words = _name_words(name)
+    if not words:
+        return None
+    last = words[-1]
+    if last == "AUTHORIZATION":
+        return "authorization"
+    if words == ["TOKEN"] and name != "TOKEN":
+        return "bare_token"
+    if last == "KEY" and len(words) > 1:
+        return "secret" if _SECRET_WORDS.intersection(words) else "key"
+    if last in _SECRET_WORDS or (last == "PWD" and len(words) > 1):
+        return "secret"
+    if last.endswith(_GLUED_SECRET_ENDINGS):
+        return "secret"
+    return None
 
 
 def _looks_secret_blob(value: str) -> bool:
@@ -89,39 +155,150 @@ def _looks_secret_blob(value: str) -> bool:
     return sum(bool(re.search(pattern, value)) for pattern in classes) >= 2
 
 
-def _redact_env_assignment(match: re.Match[str]) -> str:
-    name, separator, quote, value = match.groups()
-    if _ENV_SECRET_WORDS.intersection(name.split("_")):
-        keep = False
-    else:  # a ``*_KEY`` name: deny by default, allow known identifiers
-        keep = name in _ENV_KEY_ALLOWLIST and not _looks_secret_blob(value)
-    if keep:
+def _keep_value(policy: str, name: str, value: str, *, prose: bool) -> bool:
+    """True when the value under a secret-looking name is not a secret."""
+    word = value.rstrip(",;.)]}")  # ``authorization=None)``, ``password: too,``
+    if not value or _PLACEHOLDER_RE.fullmatch(word):
+        return True
+    if prose and _PROSE_WORDS.intersection((word.lower(), value.lower().rstrip(",;"))):
+        return True
+    if policy == "key":
+        return "_".join(_name_words(name)) in _ENV_KEY_ALLOWLIST and not _looks_secret_blob(value)
+    if policy == "bare_token":  # ``token: expected`` is prose; a token has 12+ chars and a digit
+        return len(value) < 12 or not any(char.isdigit() for char in value)
+    return False
+
+
+def _quoted_value_span(text: str, start: int) -> tuple[int, int, int] | None:
+    """(inner start, inner end, end) of a quoted value; an unclosed quote runs to the line end."""
+    for quote in ('\\"', "\\'", '"', "'"):
+        if text.startswith(quote, start):
+            inner = start + len(quote)
+            close = scanned = inner
+            while True:
+                close = text.find(quote, close)
+                # Search each stretch for a newline once, and only up to the
+                # closing quote, so many values on one long line stay linear.
+                newline = text.find("\n", scanned, len(text) if close == -1 else close)
+                if close == -1 or newline != -1:
+                    line_end = len(text) if newline == -1 else newline
+                    return inner, line_end, line_end
+                if len(quote) == 2 or text[close - 1] != "\\":
+                    return inner, close, close + len(quote)
+                close = scanned = close + 1
+    return None
+
+
+def _authorization_end(text: str, start: int, colon: bool) -> int | None:
+    """End of an unquoted Authorization value (scheme and credential), or None to keep it."""
+    first = _UNQUOTED_VALUE_RE.match(text, start)
+    assert first is not None
+    word = first.group(0)
+    rest = re.match(r"[ \t]+([^\s\"']+)", text[first.end() :])
+    if colon and rest and _SCHEME_WORD_RE.fullmatch(word):
+        if word.lower() == "digest":  # Digest parameters follow, separated by commas
+            line_end = text.find("\n", start)
+            return len(text) if line_end == -1 else line_end
+        if word.lower() in _AUTH_SCHEMES or word.lower() not in _PROSE_WORDS:
+            return first.end() + rest.end()
+    if _keep_value("authorization", "authorization", word, prose=colon):
+        return None
+    return first.end()
+
+
+def _redact_assignments(text: str) -> str:
+    """Redact the value after every secret-named ``name=`` / ``name:`` in free text."""
+    parts: list[str] = []
+    position = 0
+    for match in _ASSIGNMENT_RE.finditer(text):
+        if match.start() < position:
+            continue  # inside a value redacted already
+        policy = _name_policy(match.group("name"))
+        if policy is None:
+            continue
+        start = match.end()
+        colon = ":" in match.group("sep")
+        quoted = _quoted_value_span(text, start)
+        if quoted is not None:
+            inner_start, inner_end, end = quoted
+            value = text[inner_start:inner_end]
+            if _keep_value(policy, match.group("name"), value, prose=False):
+                continue
+            replacement = text[start:inner_start] + "[REDACTED]" + text[inner_end:end]
+        elif policy == "authorization":
+            auth_end = _authorization_end(text, start, colon)
+            if auth_end is None:
+                continue
+            end, replacement = auth_end, "[REDACTED]"
+        else:
+            value_match = _UNQUOTED_VALUE_RE.match(text, start)
+            assert value_match is not None
+            value, end = value_match.group(0), value_match.end()
+            prose = colon and not match.group("quote")
+            if _keep_value(policy, match.group("name"), value, prose=prose):
+                continue
+            replacement = "[REDACTED]"
+        parts.append(text[position:start])
+        parts.append(replacement)
+        position = end
+    parts.append(text[position:])
+    return "".join(parts)
+
+
+def _redact_inline_token(match: re.Match[str]) -> str:
+    token = match.group(0)
+    # ``/srv/models/sk-classifier-weights/x.pt``: a lowercase path segment, not a key.
+    before = match.string[match.start() - 1 : match.start()]
+    after = match.string[match.end() : match.end() + 1]
+    if (
+        token.startswith("sk-")
+        and before in ("/", "\\")
+        and after in ("/", "\\")
+        and re.fullmatch(r"sk-[a-z\-]+", token)  # a key has digits or capitals
+    ):
+        return token
+    return "[REDACTED]"
+
+
+def _redact_url_userinfo(match: re.Match[str]) -> str:
+    """``scheme://user:password@host`` and ``scheme://token@host``.
+
+    The userinfo runs to the LAST ``@`` of the URL, so a raw ``@`` or ``/`` in a
+    password is covered. Kept: a user part containing ``/``, ``?`` or ``#`` (an
+    ``@`` in a path or query), a ``host:port/...`` form, and a plain user name
+    with no password (``ssh://git@host``).
+    """
+    scheme, rest = match.group(1), match.group(2)
+    at = rest.rfind("@")
+    if at <= 0:
         return match.group(0)
-    return f"{name}{separator}{quote}[REDACTED]"
+    userinfo, host = rest[:at], rest[at + 1 :]
+    user, colon, password = userinfo.partition(":")
+    if any(char in user for char in "/?#") or user == "[REDACTED]":
+        return match.group(0)
+    if colon:
+        if not password or password == "[REDACTED]" or re.match(r"\d+/", password):
+            return match.group(0)
+        return f"{scheme}{user}:[REDACTED]@{host}"
+    plain_user = _PLAIN_USER_RE.fullmatch(user) and sum(c.isdigit() for c in user) <= 3
+    if plain_user:
+        return match.group(0)
+    return f"{scheme}[REDACTED]@{host}"
 
 
-_TEXT_REPLACEMENTS: list[
-    tuple[re.Pattern[str], str | Callable[[re.Match[str]], str]]
-] = [
-    (
-        re.compile(
-            r"-----BEGIN [A-Z ]*PRIVATE KEY-----.*?-----END [A-Z ]*PRIVATE KEY-----",
-            re.IGNORECASE | re.DOTALL,
-        ),
-        "[REDACTED_PRIVATE_KEY]",
-    ),
-    (_INLINE_TOKEN_RE, "[REDACTED]"),
-    (_URL_USERINFO_RE, r"\1[REDACTED]\3"),
-    (_ENV_SECRET_RE, _redact_env_assignment),
-    (_TOKEN_FIELD_RE, r"\1\2\3[REDACTED]"),
-    (re.compile(r"(?i)(\bbearer\s+)([A-Za-z0-9\-\._~\+/=]+)"), r"\1[REDACTED]"),
-    (re.compile(r"(?i)(\bauthorization\s*[:=]\s*)([^\s,;]+)"), r"\1[REDACTED]"),
-    (
-        re.compile(
-            r"(?i)(\b(?:api[_\-]?key|access[_\-]?token|refresh[_\-]?token|client[_\-]?secret|password|passwd|secret)\b\s*[:=]\s*)([^\s,;]+)"
-        ),
-        r"\1[REDACTED]",
-    ),
+def _redact_bearer(match: re.Match[str]) -> str:
+    value = match.group(2)
+    if value.lower() in _PROSE_WORDS or _PLACEHOLDER_RE.fullmatch(value):
+        return match.group(0)
+    return match.group(1) + "[REDACTED]"
+
+
+_TEXT_REPLACEMENTS: list[Callable[[str], str]] = [
+    lambda text: _PRIVATE_KEY_RE.sub("[REDACTED_PRIVATE_KEY]", text),
+    lambda text: _INLINE_TOKEN_RE.sub(_redact_inline_token, text),
+    lambda text: _URL_RE.sub(_redact_url_userinfo, text),
+    _redact_assignments,
+    lambda text: _BEARER_RE.sub(_redact_bearer, text),
 ]
 
 
@@ -134,16 +311,18 @@ def _truncate_text(text: str, *, max_chars: int) -> str:
     return text[:keep].rstrip() + suffix
 
 
-def _looks_secret_key(key: str) -> bool:
-    return bool(_SECRET_KEY_RE.search(key.strip()))
-
-
-def _looks_secret_value(value: str) -> bool:
+def _looks_secret_value(value: str, key: str = "") -> bool:
     candidate = value.strip()
     if not candidate:
         return False
     if _SECRET_VALUE_RE.match(candidate):
         return True
+    if _IDENTIFIER_VALUE_RE.fullmatch(candidate):
+        return False
+    if _HEX_VALUE_RE.fullmatch(candidate) and _REVISION_WORDS.intersection(
+        _name_words(key)
+    ):
+        return False
     if len(candidate) >= 24 and re.fullmatch(r"[A-Za-z0-9_\-]{24,}", candidate):
         return True
     return False
@@ -151,31 +330,40 @@ def _looks_secret_value(value: str) -> bool:
 
 def _redact_text(text: str) -> str:
     redacted = text
-    for pattern, replacement in _TEXT_REPLACEMENTS:
-        redacted = pattern.sub(replacement, redacted)
+    for replace in _TEXT_REPLACEMENTS:
+        redacted = replace(redacted)
     return redacted
 
 
-def _redact_value(value: Any) -> Any:
+def _redact_value(value: Any, key: str = "") -> Any:
     if isinstance(value, dict):
         return {
-            str(key): _redact_by_key(str(key), subvalue)
-            for key, subvalue in value.items()
+            str(subkey): _redact_by_key(str(subkey), subvalue)
+            for subkey, subvalue in value.items()
         }
     if isinstance(value, list):
-        return [_redact_value(item) for item in value]
+        return [_redact_value(item, key) for item in value]
     if isinstance(value, str):
         redacted = _redact_text(value)
-        if _looks_secret_value(redacted):
+        if _looks_secret_value(redacted, key):
             return "[REDACTED]"
         return redacted
     return value
 
 
 def _redact_by_key(key: str, value: Any) -> Any:
-    if _looks_secret_key(key):
+    """A JSON value under ``key``: the free-text name rule, then the older key rule."""
+    policy = _name_policy(key)
+    if policy is not None:
+        if isinstance(value, str):
+            if not _keep_value(policy, key, value.strip(), prose=False):
+                return "[REDACTED]"
+        elif value is not None and not isinstance(value, bool):
+            if not (policy == "key" and "_".join(_name_words(key)) in _ENV_KEY_ALLOWLIST):
+                return "[REDACTED]"
+    elif _SECRET_KEY_RE.search(key.strip()):
         return "[REDACTED]"
-    return _redact_value(value)
+    return _redact_value(value, key)
 
 
 def sanitize_text(text: str, *, enabled: bool = True, max_chars: int = 0) -> str:

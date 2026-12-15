@@ -8,6 +8,7 @@ from ..normalization import (
     infer_strategy_hints,
     tokenize,
 )
+from ..security import sanitize_text
 from ..storage import IssueMemoryStore
 
 
@@ -71,6 +72,35 @@ class PreferenceService:
         weight: float | None = None,
         source: str = "user_prompt",
     ) -> dict[str, Any]:
+        # Redact every caller-supplied string before the condition tokens, the
+        # strategy key and the scope are derived from it.
+        redaction = self.store.settings.enable_redaction
+        (
+            instruction,
+            project_scope,
+            user_scope,
+            repo_name,
+            error_family,
+            strategy_key,
+            command,
+            file_path,
+            mode,
+            source,
+        ) = (
+            sanitize_text(value, enabled=redaction)
+            for value in (
+                instruction,
+                project_scope,
+                user_scope,
+                repo_name,
+                error_family,
+                strategy_key,
+                command,
+                file_path,
+                mode,
+                source,
+            )
+        )
         normalized_instruction = instruction.strip()
         if not normalized_instruction:
             raise ValueError("Preference instruction must not be empty")
