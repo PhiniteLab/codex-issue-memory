@@ -70,12 +70,13 @@ scheduling backups are separate, explicit choices.
 | `--dry-run` | Print every action the installer would take (directories, copy, venv, `config/install.env`, database, Codex files, cron line) and write nothing. With an existing database it also prints the read-only schema check. |
 | `--register-codex` | Add the `issue_memory` MCP server to `$CODEX_HOME/config.toml` and a short workflow block to `$CODEX_HOME/AGENTS.md`. |
 | `--no-agents-md` | With `--register-codex`, leave `AGENTS.md` alone. |
-| `--enable-backup` | Add one crontab line (tagged `# codex-issue-memory backup`) that runs `scripts/run_backup.sh`. |
+| `--enable-backup` | Add one crontab line (ending in the tag `# codex-issue-memory backup`) that runs `scripts/run_backup.sh`. A rerun replaces only the line that ends in that tag. An install or state path that holds a newline or a `%` is refused, because cron would split or rewrite the line. |
 | `--help` | Show the usage text. |
 
 An unknown argument prints the usage text and exits with status 2 before anything is written.
-Exit status 1 means the install was refused or failed; status 3 means everything was
-installed but the requested cron entry could not be added (the error is printed).
+Exit status 1 means the install was refused or failed. A failed step (rsync, the virtual
+environment, pip, the database) also exits 1, not with that tool's own status. Status 3 means
+everything was installed but the requested cron entry could not be added (the error is printed).
 The installer never runs `sudo`; if the cron service is not running it tells you what to run.
 
 ### What the default install does
@@ -91,11 +92,24 @@ installer refuses to reuse an existing install root that is non-empty and lacks 
 `.codex-issue-memory-install` marker. If that directory is an earlier install of this tool,
 create the marker (`touch "$INSTALL_ROOT/.codex-issue-memory-install"`) and rerun.
 
+Every root is judged by the directory it really is, so a symbolic link is judged by its
+target. Before writing anything the installer also stops with exit status 1 when:
+
+- the install, data, state or backup root is `/`, the home directory or one of its parents;
+- `DATA_ROOT`, `STATE_ROOT`, `BACKUP_ROOT` or `CODEX_HOME` is the install root or lies inside
+  it (every reinstall replaces the install root and `uninstall.sh` deletes it, so they would
+  be deleted with it).
+
+The paths are written to `config/install.env` shell-quoted, so a path that holds `$`, a
+backtick, a quote or a newline is read back exactly and never runs as a command.
+
 ### What `--register-codex` does
 
 - the `issue_memory` table is written inside a `# >>> codex-issue-memory >>>` / `# <<< codex-issue-memory <<<` block, so the rest of your `config.toml` is kept byte for byte
 - an existing `[mcp_servers.issue_memory]` table outside that block aborts the registration with a message; nothing is changed (there is no `--force`; rename or remove your table first)
-- an invalid `config.toml`, or a missing, repeated or reversed marker, also aborts without changes
+- an invalid `config.toml`, or a missing, repeated or reversed marker, also aborts without changes; a marker counts only as a comment line of its own, so the marker text quoted in a comment or inside a string is ignored
+- the marked block may hold only `[mcp_servers.issue_memory]` and its `.env` sub-table; anything else there stops a new registration and the removal, with nothing changed (see the problem entry below)
+- if another program changes `config.toml` or `AGENTS.md` while the registration runs, the file is not overwritten and the run exits 1; rerun it
 - files are replaced atomically; the previous `config.toml` and `AGENTS.md` are kept next to them as `<name>.codex-issue-memory.bak.<UTC timestamp>`; if a write or the final check fails, the originals are restored
 - when the `codex` command is on `PATH`, `codex mcp get issue_memory` is run against the new config as a final check
 - running it again produces identical files
@@ -111,9 +125,11 @@ bash uninstall.sh --purge-data   # also delete the data, state and backup direct
 ```
 
 `uninstall.sh` removes only the marked blocks from `config.toml` and `AGENTS.md`
-(restoring the text you had before the install), the crontab line tagged
+(restoring the text you had before the install), the crontab line that ends in
 `# codex-issue-memory backup`, and the install root when it contains the
-`.codex-issue-memory-install` marker. Your data is kept unless you pass `--purge-data`.
+`.codex-issue-memory-install` marker. Your data is kept unless you pass `--purge-data`:
+when a data, state or backup root or the Codex home lies inside the install root,
+`uninstall.sh` stops with exit status 1 before changing anything.
 The `.codex-issue-memory.bak.*` copies next to your Codex files are never deleted.
 It exits with status 2 on an unknown argument.
 
@@ -124,7 +140,8 @@ deletes a directory only if it holds that marker. It leaves a directory in place
 and how to remove it by hand, finishes the rest of the uninstall and exits with status 1 when it:
 
 - has no marker (a wrong `DATA_ROOT` such as `~/Documents`, or a stale `install.env`);
-- is a symbolic link (the target is never touched);
+- is a symbolic link, however it is spelled (`link`, `link/`, `link//`, `link/.`; the target is never touched);
+- holds a marker that is not a regular file (a symbolic link or a directory);
 - is, or contains, the install root or the Codex home;
 - is the home directory, one of its parents or `/`.
 
@@ -132,7 +149,8 @@ An install made before the marker existed has no marker, so its directories are 
 Check each directory, then run `touch <directory>/.codex-issue-memory-data` and repeat
 `--purge-data`; running `install.sh` again with the same roots also writes the markers.
 `install.sh` writes the marker only into a root that is new or empty, already marked, or
-recognisably left by an earlier install: the data root holds `issue_memory.sqlite3`, the state
+recognisably left by an earlier install: the data root holds `issue_memory.sqlite3` and
+otherwise only its `-wal`, `-shm` and `.migrate.lock` files and a `backups` directory, the state
 root holds only `log`, `run`, `mcp_slots`, `reports`, `calibration_profile.json` and
 `issue_memory_mcp_*` files, and the backup root holds only `issue_memory_*.sqlite3` and
 `issue_memory_*.json` files. For any other non-empty directory it stops with exit status 1
@@ -304,6 +322,12 @@ These are acceptable for backup mirrors, but not ideal for the main writable SQL
 
 - Cause: you (or another tool) already registered a server with that name.
 - Fix: rename or remove that table, then rerun `bash install.sh --register-codex`. Nothing was changed.
+
+### `config.toml holds settings between the codex-issue-memory markers`
+
+- Cause: something was added between `# >>> codex-issue-memory >>>` and `# <<< codex-issue-memory <<<`. `codex mcp add` does this: it appends a new server table at the end of the file, which is inside the block when the block is the last thing in the file.
+- Effect: neither `install.sh --register-codex` nor `uninstall.sh` changes the file, because replacing or removing the block would delete that table.
+- Fix: move the other table (for example `[mcp_servers.other]` and its lines) above the `# >>> codex-issue-memory >>>` line, then rerun.
 
 ### `crontab not found`
 

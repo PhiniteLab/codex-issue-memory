@@ -8,8 +8,14 @@ script checks the current files and the candidate result, and it refuses to
 change a file it cannot reason about:
 
 * the existing ``config.toml`` must be valid TOML;
-* each file must carry either no marker pair or exactly one, in order;
-* an ``[mcp_servers.issue_memory]`` table outside the markers is a conflict.
+* each file must carry either no marker pair or exactly one, in order; a marker
+  counts only as a whole line of its own (in ``config.toml``: a comment line, not a
+  line inside a multi-line string);
+* an ``[mcp_servers.issue_memory]`` table outside the markers is a conflict;
+* the marked block of ``config.toml`` may hold only that table and its ``.env``
+  sub-table; anything else there (for example a table another tool appended) stops
+  both a new registration and ``--remove``;
+* a file changed by another program while the script runs is not overwritten.
 
 Writes are atomic (temporary file in the same directory, fsync, rename), the
 previous file is kept as ``<name>.codex-issue-memory.bak.<UTC>``, and any failure
@@ -34,7 +40,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 try:  # Python 3.11+
     import tomllib  # pyright: ignore[reportMissingImports]
@@ -79,35 +85,57 @@ def toml_basic_string(value: str | Path) -> str:
     return json.dumps(text, ensure_ascii=False).replace("\x7f", "\\u007f")
 
 
-def find_block(text: str, begin: str, end: str, label: str) -> tuple[int, int] | None:
+def _marker_lines(text: str, marker: str, is_toml: bool) -> list[tuple[int, int]]:
+    """Spans of the lines that consist of ``marker`` alone, line ending included.
+
+    In TOML such a line is a comment unless it sits inside a multi-line string; a line
+    whose removal changes the parsed document is string content, not a marker.
+    """
+    pattern = re.compile(rf"^{re.escape(marker)}\r?(?:\n|\Z)", re.MULTILINE)
+    spans = [m.span() for m in pattern.finditer(text)]
+    if not (is_toml and spans) or tomllib is None:
+        return spans
+    whole = tomllib.loads(text)
+    kept = []
+    for start, finish in spans:
+        try:
+            if tomllib.loads(text[:start] + text[finish:]) == whole:
+                kept.append((start, finish))
+        except tomllib.TOMLDecodeError:
+            pass
+    return kept
+
+
+def find_block(
+    text: str, begin: str, end: str, label: str, is_toml: bool = False
+) -> tuple[int, int] | None:
     """Return the span of the marked block, or None when no marker is present.
 
-    The span ends after the END marker line, including its newline.
+    The span ends after the END marker line, including its line ending. With
+    ``is_toml`` the text must already be valid TOML.
     """
-    begins, ends = text.count(begin), text.count(end)
-    if begins == 0 and ends == 0:
+    begins = _marker_lines(text, begin, is_toml)
+    ends = _marker_lines(text, end, is_toml)
+    if not begins and not ends:
         return None
-    if begins != 1 or ends != 1:
+    if len(begins) != 1 or len(ends) != 1:
         raise RegistrationError(
-            f"{label} has {begins} begin and {ends} end marker(s) for codex-issue-memory; "
-            "expected none or exactly one of each. Nothing was changed. "
+            f"{label} has {len(begins)} begin and {len(ends)} end marker line(s) for "
+            "codex-issue-memory; expected none or exactly one of each. Nothing was changed. "
             "Fix or delete the stray marker line by hand, then rerun."
         )
-    start, finish = text.index(begin), text.index(end)
-    if finish < start:
+    start, finish = begins[0][0], ends[0][1]
+    if finish <= start:
         raise RegistrationError(
             f"{label} has the codex-issue-memory end marker before the begin marker. "
             "Nothing was changed. Fix the order by hand, then rerun."
         )
-    finish += len(end)
-    if text[finish : finish + 1] == "\n":
-        finish += 1
     return start, finish
 
 
-def splice_block(text: str, begin: str, end: str, block: str, label: str) -> str:
+def splice_block(text: str, begin: str, end: str, block: str, label: str, is_toml: bool = False) -> str:
     """Replace the marked block, or append it. Re-running gives identical bytes."""
-    span = find_block(text, begin, end, label)
+    span = find_block(text, begin, end, label, is_toml)
     if span is not None:
         return text[: span[0]] + block + text[span[1] :]
     if not text:
@@ -115,13 +143,15 @@ def splice_block(text: str, begin: str, end: str, block: str, label: str) -> str
     return text + "\n" + block
 
 
-def remove_block(text: str, begin: str, end: str, label: str) -> str:
-    """Delete the marked block and the one separator newline written before it."""
-    span = find_block(text, begin, end, label)
+def remove_block(text: str, begin: str, end: str, label: str, is_toml: bool = False) -> str:
+    """Delete the marked block and the one separator line ending written before it."""
+    span = find_block(text, begin, end, label, is_toml)
     if span is None:
         return text
     prefix = text[: span[0]]
-    if prefix.endswith("\n"):
+    if prefix.endswith("\r\n"):
+        prefix = prefix[:-2]
+    elif prefix.endswith("\n"):
         prefix = prefix[:-1]
     return prefix + text[span[1] :]
 
@@ -147,10 +177,44 @@ def _has_server(data: dict[str, Any] | None, text: str = "") -> bool:
     return isinstance(servers, dict) and SERVER_NAME in servers
 
 
+def check_block_is_ours(text: str, span: tuple[int, int] | None) -> None:
+    """Refuse when the marked block holds more than our table and its ``.env`` sub-table.
+
+    Replacing or removing the block deletes whatever is inside it, so content this
+    script did not write there (a table another tool appended, say) stops the run.
+    """
+    if span is None:
+        return
+    inner = text[span[0] : span[1]]
+    data = parse_toml(inner, "the codex-issue-memory block in config.toml")
+    if data is None:  # no parser: only the table headers can be checked
+        headers = {line.strip() for line in inner.splitlines() if line.lstrip().startswith("[")}
+        ours = headers <= {f"[mcp_servers.{SERVER_NAME}]", f"[mcp_servers.{SERVER_NAME}.env]"}
+    else:
+        servers = data.get("mcp_servers", {})
+        server = servers.get(SERVER_NAME, {}) if isinstance(servers, dict) else None
+        env = server.get("env", {}) if isinstance(server, dict) else None
+        ours = (
+            set(data) <= {"mcp_servers"}
+            and isinstance(servers, dict)
+            and set(servers) <= {SERVER_NAME}
+            and isinstance(server, dict)
+            and all(key == "env" or not isinstance(value, dict) for key, value in server.items())
+            and (not isinstance(env, dict) or all(not isinstance(v, dict) for v in env.values()))
+        )
+    if not ours:
+        raise RegistrationError(
+            "config.toml holds settings between the codex-issue-memory markers that this "
+            "installer did not write (only [mcp_servers.issue_memory] and its .env belong there). "
+            "Nothing was changed. Move them above the '# >>> codex-issue-memory >>>' line, then rerun."
+        )
+
+
 def build_config_text(old: str, block: str) -> str:
     """Return the candidate config.toml for an install, or raise before any write."""
-    span = find_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml")
     parse_toml(old, "the existing config.toml")
+    span = find_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
+    check_block_is_ours(old, span)
     outside = old if span is None else old[: span[0]] + old[span[1] :]
     outside_data = parse_toml(outside, "config.toml outside the codex-issue-memory markers")
     if _has_server(outside_data, outside):
@@ -160,16 +224,17 @@ def build_config_text(old: str, block: str) -> str:
             "table it did not write. Nothing was changed. Rename or remove that table "
             "(or delete it and let this installer write it), then rerun."
         )
-    candidate = splice_block(old, CONFIG_BEGIN, CONFIG_END, block, "config.toml")
+    candidate = splice_block(old, CONFIG_BEGIN, CONFIG_END, block, "config.toml", is_toml=True)
     if tomllib is not None and not _has_server(parse_toml(candidate, "the new config.toml")):
         raise RegistrationError("internal error: the new config.toml lacks the issue_memory table.")
     return candidate
 
 
 def build_config_removal(old: str) -> str:
-    candidate = remove_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml")
+    parse_toml(old, "the existing config.toml")
+    check_block_is_ours(old, find_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True))
+    candidate = remove_block(old, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     if candidate != old:
-        parse_toml(old, "the existing config.toml")
         parse_toml(candidate, "config.toml after removing the block")
     return candidate
 
@@ -257,12 +322,15 @@ def _fsync_dir(directory: Path) -> None:
             os.close(fd)
 
 
-def atomic_write(path: Path, data: bytes, default_mode: int) -> None:
+def atomic_write(
+    path: Path, data: bytes, default_mode: int, before_replace: Callable[[], None] | None = None
+) -> None:
     """Write ``data`` to ``path`` through a same-directory temp file and a rename.
 
     The mode of an existing file is kept; a symlinked file is replaced through its
-    target, so the link survives. On any failure the temp file is removed and the
-    original is untouched.
+    target, so the link survives. ``before_replace`` runs right before the rename and
+    may raise to cancel it. On any failure the temp file is removed and the original
+    is untouched.
     """
     target = Path(os.path.realpath(path))
     try:
@@ -276,6 +344,8 @@ def atomic_write(path: Path, data: bytes, default_mode: int) -> None:
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(tmp_name, mode)
+        if before_replace is not None:
+            before_replace()
         os.replace(tmp_name, target)
     except BaseException:
         with contextlib.suppress(FileNotFoundError):
@@ -339,6 +409,19 @@ def run_codex_check(codex_home: Path) -> None:
         raise RegistrationError(f"`codex mcp get {SERVER_NAME}` rejected the new config: {detail}")
 
 
+def _check_unchanged(change: Change) -> None:
+    """Refuse to replace a file that another program changed since it was read."""
+    try:
+        current: bytes | None = change.path.read_bytes()
+    except FileNotFoundError:
+        current = None
+    if current != change.old:
+        raise RegistrationError(
+            f"{change.path} was changed by another program while this script ran. "
+            "It was not overwritten. Rerun when nothing else is writing it."
+        )
+
+
 def _rollback(changes: list[Change]) -> None:
     for change in reversed(changes):
         if not change.written:
@@ -371,7 +454,9 @@ def apply_changes(changes: list[Change], codex_home: Path, check_codex: bool) ->
             change.path.parent.mkdir(parents=True, exist_ok=True)
             if change.old is not None:
                 change.backup = make_backup(change.path)
-            atomic_write(change.path, change.new, change.default_mode)
+            atomic_write(
+                change.path, change.new, change.default_mode, lambda c=change: _check_unchanged(c)
+            )
             change.written = True
             post_write_check(change)
         if check_codex and pending:

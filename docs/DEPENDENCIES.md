@@ -46,6 +46,7 @@ For the documented install path, users should have:
 - `python3`
 - `python3-venv`
 - `python3-pip`
+- GNU coreutils (`install.sh` and `uninstall.sh` use `realpath -m` and `realpath -s`; standard on Linux and WSL)
 
 ## Optional system dependencies
 

@@ -46,6 +46,8 @@ done
 SENTINEL=".codex-issue-memory-install"
 DATA_MARKER=".codex-issue-memory-data"
 CRON_TAG="codex-issue-memory backup"
+# Only the line install_cron.sh writes: it ends with this tag.
+CRON_LINE_RE=' # codex-issue-memory backup$'
 
 plan() { printf '[dry-run] would %s\n' "$*"; }
 
@@ -77,7 +79,9 @@ is_dangerous() {
 # Prints why PATH must not be deleted by --purge-data; prints nothing when it is ours.
 purge_refusal() {
   local path="$1" canon other
-  if [[ -L "${path%/}" ]]; then
+  # realpath -s normalises every trailing '/', '//' and '/.' without following links, so
+  # "link", "link/" and "link//" are all recognised as the link itself.
+  if [[ -L "$(realpath -s -m -- "$path")" ]]; then
     echo "it is a symbolic link"
     return
   fi
@@ -115,10 +119,22 @@ main() {
   CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
   local python_bin="${PYTHON_BIN:-python3}"
 
-  local target
+  local target name install_canon
   for target in "$INSTALL_ROOT" "$DATA_ROOT" "$STATE_ROOT" "$BACKUP_ROOT"; do
     if is_dangerous "$target"; then
       echo "Refusing to continue: $target is the home directory, one of its parents or /." >&2
+      return 1
+    fi
+  done
+  # Step 3 deletes the install root, so a data root or Codex home inside it would go too.
+  install_canon="$(realpath -m -- "$INSTALL_ROOT")"
+  for name in DATA_ROOT STATE_ROOT BACKUP_ROOT CODEX_HOME; do
+    target="$(realpath -m -- "${!name}")"
+    if [[ "$target" == "$install_canon" || "$target" == "$install_canon"/* ]]; then
+      {
+        echo "Refusing to continue: $name=${!name} is inside the install root $INSTALL_ROOT,"
+        echo "  which uninstall deletes. Nothing was changed. Move it out of the install root first."
+      } >&2
       return 1
     fi
   done
@@ -147,8 +163,8 @@ main() {
   if command -v crontab >/dev/null 2>&1; then
     existing="$(crontab -l 2>/dev/null || true)"
   fi
-  if grep -qF "$CRON_TAG" <<<"$existing"; then
-    filtered="$(grep -vF "$CRON_TAG" <<<"$existing" || true)"
+  if grep -q -- "$CRON_LINE_RE" <<<"$existing"; then
+    filtered="$(grep -v -- "$CRON_LINE_RE" <<<"$existing" || true)"
     if [[ "$DRY_RUN" == "1" ]]; then
       plan "remove the crontab line tagged '$CRON_TAG'"
     elif [[ -n "$filtered" ]]; then

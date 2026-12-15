@@ -215,7 +215,7 @@ def test_default_install_does_not_touch_codex_or_cron(w: World) -> None:
     assert w.cron_calls() == ""
     assert (w.install / ".codex-issue-memory-install").is_file()
     env_file = (w.install / "config" / "install.env").read_text()
-    assert 'export ISSUE_MEMORY_MAX_MCP_INSTANCES="0"' in env_file
+    assert "export ISSUE_MEMORY_MAX_MCP_INSTANCES=0\n" in env_file
     assert (w.data / "issue_memory.sqlite3").is_file()
     for left_out in ("venv", ".git", "_PRIVATE-notes"):
         assert not (w.install / left_out).exists(), left_out
@@ -623,3 +623,139 @@ def test_conftest_guard_rejects_the_real_codex_home(tmp_path: Path) -> None:
     bad = run(real)
     assert bad.returncode != 0 and "real ~/.codex" in bad.stdout
     assert run(tmp_path / "scratch-codex").returncode == 0
+
+
+# --------------------------------------------------------------------- symlinks, nesting, quoting
+
+
+@pytest.mark.parametrize("var", ["INSTALL_ROOT", "DATA_ROOT", "STATE_ROOT"])
+def test_a_root_given_as_a_symlink_to_a_foreign_directory_is_refused(w: World, var: str) -> None:
+    foreign = foreign_dir(w)
+    link = w.world / "link"
+    link.symlink_to(foreign, target_is_directory=True)
+    before = w.everything()
+    result = w.install_cmd(**{var: str(link)})
+    assert result.returncode == 1 and str(link) in result.stderr
+    assert w.everything() == before
+
+
+def test_an_install_root_that_leads_to_a_parent_of_home_is_refused(w: World) -> None:
+    (w.home / "cv.txt").write_text("mine")
+    link = w.base / "link"
+    link.symlink_to(w.world, target_is_directory=True)
+    before = w.everything()
+    for root in (w.world, link):
+        result = w.install_cmd(INSTALL_ROOT=str(root))
+        assert result.returncode == 1 and "parents" in result.stderr
+    assert w.everything() == before
+
+
+@pytest.mark.parametrize("var", ["DATA_ROOT", "STATE_ROOT", "BACKUP_ROOT", "CODEX_HOME"])
+def test_install_refuses_a_root_or_codex_home_inside_the_install_root(w: World, var: str) -> None:
+    before = w.everything()
+    result = w.install_cmd(**{var: str(w.install / "inside")})
+    assert result.returncode == 1 and var in result.stderr and "inside INSTALL_ROOT" in result.stderr
+    assert w.everything() == before
+
+
+def test_plain_uninstall_refuses_when_data_lives_inside_the_install_root(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    inside = w.install / "data"
+    inside.mkdir()
+    (inside / "issue_memory.sqlite3").write_text("my memory")
+    w.cron_state.write_text("0 1 * * * echo mine\n")
+    before = w.everything()
+    result = w.uninstall_cmd(DATA_ROOT=str(inside))
+    assert result.returncode == 1 and "inside the install root" in result.stderr
+    assert w.everything() == before and w.cron_calls() == ""
+
+
+def test_a_pipe_in_one_root_does_not_hide_another_root_from_the_check(w: World) -> None:
+    foreign = foreign_dir(w)
+    result = w.install_cmd(DATA_ROOT=f"{w.world}/p|{foreign}", STATE_ROOT=str(foreign))
+    assert result.returncode == 1 and f"STATE_ROOT={foreign}" in result.stderr
+    assert not (foreign / DATA_MARKER).exists()
+
+
+def test_shell_syntax_in_a_root_is_stored_verbatim_and_never_run(w: World) -> None:
+    odd = w.world / 'd$(touch PWNED)`touch PWNED2`"q\'s'
+    assert w.install_cmd(DATA_ROOT=str(odd), BACKUP_ROOT=str(w.backups)).returncode == 0
+    assert not (w.base / "PWNED").exists() and not (w.base / "PWNED2").exists()
+    assert (odd / "issue_memory.sqlite3").is_file()
+    env_file = w.install / "config" / "install.env"
+    read_back = subprocess.run(
+        ["bash", "-c", 'source "$1" && printf %s "$DATA_ROOT"', "_", str(env_file)],
+        cwd=w.base, capture_output=True, text=True, check=False,
+    )  # fmt: skip
+    assert read_back.stdout == str(odd) and not (w.base / "PWNED").exists()
+
+
+@pytest.mark.parametrize("extra", ["thesis.tex", "issue_memory.sqlite3-journal.bak", "notes"])
+def test_install_refuses_a_legacy_data_root_holding_anything_else(w: World, extra: str) -> None:
+    w.data.mkdir(parents=True)
+    for name in ("issue_memory.sqlite3", "issue_memory.sqlite3-wal", "issue_memory.sqlite3-shm"):
+        (w.data / name).write_text("db")
+    (w.data / extra).write_text("mine")
+    before = w.everything()
+    result = w.install_cmd()
+    assert result.returncode == 1 and f"DATA_ROOT={w.data}" in result.stderr
+    assert w.everything() == before
+
+
+def test_install_refuses_a_root_whose_marker_is_a_symlink(w: World) -> None:
+    w.data.mkdir(parents=True)
+    (w.data / "issue_memory.sqlite3").write_text("db")
+    victim = w.world / "victim.txt"
+    victim.write_text("precious")
+    (w.data / DATA_MARKER).symlink_to(victim)
+    result = w.install_cmd()
+    assert result.returncode == 1 and "not a regular file" in result.stderr
+    assert victim.read_text() == "precious"
+
+
+def test_purge_data_refuses_a_root_whose_marker_file_is_a_symlink(w: World) -> None:
+    assert w.install_cmd().returncode == 0
+    elsewhere = w.world / "elsewhere"
+    elsewhere.write_text("a regular file, reached through a link")
+    (w.data / DATA_MARKER).unlink()
+    (w.data / DATA_MARKER).symlink_to(elsewhere)
+    result = w.uninstall_cmd("--purge-data")
+    assert result.returncode == 1 and f"Not deleting {w.data}" in result.stderr
+    assert (w.data / "issue_memory.sqlite3").is_file() and elsewhere.is_file()
+
+
+@pytest.mark.parametrize("suffix", ["//", "/.", "/./"])
+def test_purge_data_refuses_a_symlinked_root_however_it_is_spelled(w: World, suffix: str) -> None:
+    assert w.install_cmd().returncode == 0
+    link = w.world / "data-link"
+    link.symlink_to(w.data, target_is_directory=True)
+    result = w.uninstall_cmd("--purge-data", DATA_ROOT=f"{link}{suffix}")
+    assert result.returncode == 1 and "symbolic link" in result.stderr
+    assert link.is_symlink() and (w.data / DATA_MARKER).is_file() and (w.data / "issue_memory.sqlite3").is_file()
+
+
+FOREIGN_CRON = "0 3 * * * rsync -a $HOME/.local/share/codex-issue-memory backup:/srv/mirror\n"
+
+
+def test_only_the_tagged_cron_line_is_replaced_or_removed(w: World) -> None:
+    w.cron_state.write_text(FOREIGN_CRON)
+    assert w.install_cmd("--enable-backup").returncode == 0
+    assert w.install_cmd("--enable-backup").returncode == 0
+    lines = w.cron_state.read_text().splitlines()
+    assert lines[0] == FOREIGN_CRON.strip() and len(lines) == 2 and lines[1].endswith(TAG)
+    assert w.uninstall_cmd().returncode == 0
+    assert w.cron_state.read_text() == FOREIGN_CRON
+
+
+def test_a_newline_in_a_path_never_reaches_the_crontab(w: World) -> None:
+    result = w.install_cmd("--enable-backup", INSTALL_ROOT=str(w.world / "in\n* * * * * touch /tmp/x #"))
+    assert result.returncode == 3 and "newline" in result.stderr
+    assert not w.cron_state.exists()
+
+
+def test_a_failing_tool_exits_1_not_with_its_own_status(w: World) -> None:
+    failing = w.tools / "failing-python"
+    failing.write_text("#!/bin/sh\nexit 3\n")
+    failing.chmod(0o755)
+    result = w.install_cmd(PYTHON_BIN=str(failing))
+    assert result.returncode == 1 and "failed step" in result.stderr

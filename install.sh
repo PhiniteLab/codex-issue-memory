@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# A failing step (rsync, venv, pip, init-db, ...) exits 1 rather than with that tool's own
+# status, so 2 (unknown argument) and 3 (cron entry not added) keep their documented meaning.
+trap 'echo "ERROR: the install stopped at a failed step (status $?); see the message above." >&2; exit 1' ERR
 
 usage() {
   cat <<'EOF'
@@ -69,12 +72,27 @@ case "$RAW_INSTALL_ROOT" in
     exit 1
     ;;
 esac
-case "$INSTALL_ROOT_CANON" in
-  ""|"/"|"$HOME_CANON")
-    echo "Refusing destructive copy for dangerous INSTALL_ROOT: $INSTALL_ROOT" >&2
+# True when canonical path $1 is $2 or lies under it.
+at_or_under() { [[ "$1" == "$2" || "$1" == "${2%/}"/* ]]; }
+# Every root is judged on its canonical path, so a symlink is judged by what it points at.
+for var in INSTALL_ROOT DATA_ROOT STATE_ROOT BACKUP_ROOT; do
+  if at_or_under "$HOME_CANON" "$(realpath -m -- "${!var}")"; then
+    echo "Refusing to install: $var=${!var} is /, the home directory or one of its parents." >&2
     exit 1
-    ;;
-esac
+  fi
+done
+# The install root is replaced on every reinstall and deleted by uninstall.sh, so nothing
+# that must survive may live inside it.
+for var in DATA_ROOT STATE_ROOT BACKUP_ROOT CODEX_HOME; do
+  if at_or_under "$(realpath -m -- "${!var}")" "$INSTALL_ROOT_CANON"; then
+    {
+      echo "Refusing to install: $var=${!var} is inside INSTALL_ROOT=$INSTALL_ROOT."
+      echo "  Every reinstall and uninstall.sh replace or delete the install root, and $var with it."
+      echo "  Choose a $var outside the install root."
+    } >&2
+    exit 1
+  fi
+done
 if [[ "$INSTALL_ROOT_CANON" == "$SCRIPT_SOURCE_CANON" ]]; then
   COPY_IN_PLACE=1
 elif [[ "$INSTALL_ROOT_CANON" == "$SCRIPT_SOURCE_CANON"/* ]] || [[ "$SCRIPT_SOURCE_CANON" == "$INSTALL_ROOT_CANON"/* ]]; then
@@ -89,7 +107,8 @@ if [[ "$COPY_IN_PLACE" == "0" && -e "$INSTALL_ROOT" ]]; then
     echo "Refusing to install: $INSTALL_ROOT exists and is not a directory." >&2
     exit 1
   fi
-  if [[ ! -e "$INSTALL_ROOT/$SENTINEL" ]] && [[ -n "$(find "$INSTALL_ROOT" -mindepth 1 -print -quit)" ]]; then
+  if [[ ! -f "$INSTALL_ROOT_CANON/$SENTINEL" || -L "$INSTALL_ROOT_CANON/$SENTINEL" ]] \
+    && [[ -n "$(find "$INSTALL_ROOT_CANON" -mindepth 1 -print -quit)" ]]; then
     {
       echo "Refusing to install into $INSTALL_ROOT: it is not empty and has no $SENTINEL marker,"
       echo "so it was not created by this installer and its contents would be deleted."
@@ -102,43 +121,52 @@ fi
 # The data, state and backup roots get the .codex-issue-memory-data marker, and
 # uninstall.sh --purge-data deletes whatever carries it. So a root is only marked when it
 # is new or empty, already marked, or recognisably left by an earlier install of this tool.
-# Prints why DIR may not be marked; prints nothing when it may.
+# Prints why DIR (a canonical path) may not be marked; prints nothing when it may.
 root_refusal() {
-  local kind="$1" dir="$2" entry name
+  local kind="$1" dir="$2" entry name marker="$2/$DATA_MARKER"
   [[ -e "$dir" ]] || return 0
   if [[ ! -d "$dir" ]]; then
     echo "it exists and is not a directory"
     return 0
   fi
-  if [[ -f "$dir/$DATA_MARKER" && ! -L "$dir/$DATA_MARKER" ]]; then return 0; fi
-  if [[ -z "$(find "$dir" -mindepth 1 -print -quit)" ]]; then return 0; fi
-  if [[ "$kind" == "data" && -f "$dir/issue_memory.sqlite3" ]]; then return 0; fi
-  if [[ "$kind" != "data" ]]; then
-    while IFS= read -r -d '' entry; do
-      name="${entry##*/}"
-      case "$kind:$name" in
-        state:log | state:run | state:mcp_slots | state:reports | state:calibration_profile.json | state:issue_memory_mcp_*) ;;
-        backup:issue_memory_*.sqlite3 | backup:issue_memory_*.json) ;;
-        *)
-          echo "it is not empty and holds files this tool does not create (for example $name)"
-          return 0
-          ;;
-      esac
-    done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0)
+  if [[ -L "$marker" || ( -e "$marker" && ! -f "$marker" ) ]]; then
+    echo "its $DATA_MARKER is not a regular file"
     return 0
   fi
-  echo "it is not empty and holds no issue_memory.sqlite3"
+  if [[ -f "$marker" ]]; then return 0; fi
+  if [[ -z "$(find "$dir" -mindepth 1 -print -quit)" ]]; then return 0; fi
+  if [[ "$kind" == "data" && ! -f "$dir/issue_memory.sqlite3" ]]; then
+    echo "it is not empty and holds no issue_memory.sqlite3"
+    return 0
+  fi
+  while IFS= read -r -d '' entry; do
+    name="${entry##*/}"
+    case "$kind:$name" in
+      data:issue_memory.sqlite3 | data:issue_memory.sqlite3-wal | data:issue_memory.sqlite3-shm) ;;
+      data:issue_memory.sqlite3.migrate.lock | data:backups) ;;
+      state:log | state:run | state:mcp_slots | state:reports | state:calibration_profile.json | state:issue_memory_mcp_*) ;;
+      backup:issue_memory_*.sqlite3 | backup:issue_memory_*.json) ;;
+      *)
+        echo "it is not empty and holds files this tool does not create (for example $name)"
+        return 0
+        ;;
+    esac
+  done < <(find "$dir" -mindepth 1 -maxdepth 1 -print0)
 }
 
 ROOTS_REFUSED=0
-CHECKED_ROOTS=""
+CHECKED_ROOTS=()
 for spec in "DATA_ROOT:data" "STATE_ROOT:state" "BACKUP_ROOT:backup"; do
   var="${spec%%:*}"
   dir="${!var}"
   canon="$(realpath -m -- "$dir")"
-  case "$CHECKED_ROOTS" in *"|$canon|"*) continue ;; esac
-  CHECKED_ROOTS="$CHECKED_ROOTS|$canon|"
-  reason="$(root_refusal "${spec##*:}" "$dir")"
+  seen=0
+  for checked in "${CHECKED_ROOTS[@]}"; do
+    if [[ "$checked" == "$canon" ]]; then seen=1; fi
+  done
+  [[ "$seen" == "0" ]] || continue
+  CHECKED_ROOTS+=("$canon")
+  reason="$(root_refusal "${spec##*:}" "$canon")"
   if [[ -n "$reason" ]]; then
     {
       echo "Refusing to install: $var=$dir was not created by this installer: $reason."
@@ -214,34 +242,38 @@ if [[ "$DRY_RUN" == "1" ]]; then
   plan "write $INSTALL_ROOT/config/install.env"
 else
   mkdir -p "$INSTALL_ROOT/config"
-  cat > "$INSTALL_ROOT/config/install.env" <<EOF
-export INSTALL_ROOT="$INSTALL_ROOT"
-export DATA_ROOT="$DATA_ROOT"
-export STATE_ROOT="$STATE_ROOT"
-export BACKUP_ROOT="$BACKUP_ROOT"
-export WINDOWS_BACKUP_TARGET="$WINDOWS_BACKUP_TARGET"
-export CODEX_HOME="$CODEX_HOME"
-export ISSUE_MEMORY_HOME="$DATA_ROOT"
-export ISSUE_MEMORY_DB_PATH="$DATA_ROOT/issue_memory.sqlite3"
-export ISSUE_MEMORY_STATE_DIR="$STATE_ROOT"
-export ISSUE_MEMORY_BACKUP_DIR="$BACKUP_ROOT"
-export ISSUE_MEMORY_WINDOWS_BACKUP_TARGET="$WINDOWS_BACKUP_TARGET"
-export ISSUE_MEMORY_LOCAL_BACKUP_KEEP="\${ISSUE_MEMORY_LOCAL_BACKUP_KEEP:-30}"
-export ISSUE_MEMORY_MIRROR_BACKUP_KEEP="\${ISSUE_MEMORY_MIRROR_BACKUP_KEEP:-15}"
-export ISSUE_MEMORY_LOG_DIR="$STATE_ROOT/log"
-export ISSUE_MEMORY_SERVER_LOCK_DIR="$STATE_ROOT/run"
-export ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE="${ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE:-75}"
-export ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY="${ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY:-1}"
-export ISSUE_MEMORY_SERVER_OWNER_KEY_ENV="${ISSUE_MEMORY_SERVER_OWNER_KEY_ENV:-ISSUE_MEMORY_MAIN_CONVERSATION_KEY}"
-export ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY="${ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY:-1}"
-export ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON="${ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON:-1}"
-export ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS="${ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS:-0}"
-export ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS="${ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS:-1.0}"
-export ISSUE_MEMORY_ENFORCE_SINGLE_MCP_INSTANCE="${ISSUE_MEMORY_ENFORCE_SINGLE_MCP_INSTANCE:-0}"
-export ISSUE_MEMORY_MAX_MCP_INSTANCES="${ISSUE_MEMORY_MAX_MCP_INSTANCES:-0}"
-export ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE="${ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE:-1}"
-export ISSUE_MEMORY_CALIBRATION_PROFILE_PATH="$STATE_ROOT/calibration_profile.json"
-EOF
+  # The file is sourced by bash, so every value is written shell-quoted (%q): a path holding
+  # $, `, " or a newline reads back as exactly that path and never runs as code.
+  env_line() { printf 'export %s=%q\n' "$1" "$2"; }
+  {
+    env_line INSTALL_ROOT "$INSTALL_ROOT"
+    env_line DATA_ROOT "$DATA_ROOT"
+    env_line STATE_ROOT "$STATE_ROOT"
+    env_line BACKUP_ROOT "$BACKUP_ROOT"
+    env_line WINDOWS_BACKUP_TARGET "$WINDOWS_BACKUP_TARGET"
+    env_line CODEX_HOME "$CODEX_HOME"
+    env_line ISSUE_MEMORY_HOME "$DATA_ROOT"
+    env_line ISSUE_MEMORY_DB_PATH "$DATA_ROOT/issue_memory.sqlite3"
+    env_line ISSUE_MEMORY_STATE_DIR "$STATE_ROOT"
+    env_line ISSUE_MEMORY_BACKUP_DIR "$BACKUP_ROOT"
+    env_line ISSUE_MEMORY_WINDOWS_BACKUP_TARGET "$WINDOWS_BACKUP_TARGET"
+    # shellcheck disable=SC2016  # expanded when the file is sourced, not now
+    printf '%s\n' 'export ISSUE_MEMORY_LOCAL_BACKUP_KEEP="${ISSUE_MEMORY_LOCAL_BACKUP_KEEP:-30}"' \
+      'export ISSUE_MEMORY_MIRROR_BACKUP_KEEP="${ISSUE_MEMORY_MIRROR_BACKUP_KEEP:-15}"'
+    env_line ISSUE_MEMORY_LOG_DIR "$STATE_ROOT/log"
+    env_line ISSUE_MEMORY_SERVER_LOCK_DIR "$STATE_ROOT/run"
+    env_line ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE "${ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE:-75}"
+    env_line ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY "${ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY:-1}"
+    env_line ISSUE_MEMORY_SERVER_OWNER_KEY_ENV "${ISSUE_MEMORY_SERVER_OWNER_KEY_ENV:-ISSUE_MEMORY_MAIN_CONVERSATION_KEY}"
+    env_line ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY "${ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY:-1}"
+    env_line ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON "${ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON:-1}"
+    env_line ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS "${ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS:-0}"
+    env_line ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS "${ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS:-1.0}"
+    env_line ISSUE_MEMORY_ENFORCE_SINGLE_MCP_INSTANCE "${ISSUE_MEMORY_ENFORCE_SINGLE_MCP_INSTANCE:-0}"
+    env_line ISSUE_MEMORY_MAX_MCP_INSTANCES "${ISSUE_MEMORY_MAX_MCP_INSTANCES:-0}"
+    env_line ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE "${ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE:-1}"
+    env_line ISSUE_MEMORY_CALIBRATION_PROFILE_PATH "$STATE_ROOT/calibration_profile.json"
+  } > "$INSTALL_ROOT/config/install.env"
 fi
 
 echo "[5/7] Database"

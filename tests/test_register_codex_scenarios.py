@@ -527,3 +527,98 @@ def test_without_a_toml_parser_an_unmarked_table_is_still_refused(
     assert rc.main(home.args()) == 1
     assert "outside" in capsys.readouterr().err
     assert home.snapshot() == before
+
+
+# ---------------------------------------------------------------- what counts as our block
+
+
+@needs_toml
+@pytest.mark.parametrize("op", [(), ("--remove",)], ids=["reinstall", "remove"])
+def test_a_foreign_table_inside_the_markers_aborts_untouched(home: Home, op: tuple[str, ...]) -> None:
+    home.seed(config=USER_CONFIG, agents="# agents\n")
+    assert home.cli().returncode == 0
+    # A tool that appends a table at the end of the file lands inside our block.
+    text = home.config.read_text()
+    home.config.write_text(text.replace(END, '[profiles.work]\nmodel = "o3"\n' + END))
+    before = home.snapshot()
+    result = home.cli(*op)
+    assert result.returncode == 1, result.stdout
+    assert "between the codex-issue-memory markers" in result.stderr
+    assert home.snapshot() == before
+
+
+def test_without_a_toml_parser_a_foreign_table_inside_the_markers_is_still_refused(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home.seed(config=USER_CONFIG, agents=None)
+    assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 0
+    home.config.write_text(home.config.read_text().replace(END, "[profiles.work]\n" + END))
+    monkeypatch.setattr(rc, "tomllib", None)
+    before = home.snapshot()
+    assert rc.main(home.args("--remove")) == 1
+    assert home.snapshot() == before
+
+
+QUOTED_MARKERS = (
+    'model = "gpt-5"\n'
+    f'# Do not hand-edit text between "{BEGIN}"\n'
+    "[profiles.work]\n"
+    'model = "o3"\n'
+    f"# and the closing line, which reads: {END}\n"
+)
+MARKERS_IN_A_STRING = f'model = "m"\nnotes = """\n{BEGIN}\nkeep this user text\n{END}\n"""\n'
+
+
+@needs_toml
+@pytest.mark.parametrize("config", [QUOTED_MARKERS, MARKERS_IN_A_STRING], ids=["in-comments", "in-a-string"])
+def test_marker_text_that_is_not_a_comment_line_of_its_own_is_not_a_marker(home: Home, config: str) -> None:
+    home.seed(config=config, agents=None)
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == config  # never installed: nothing to remove
+    assert home.cli("--no-agents-md").returncode == 0
+    data = _loads(home.config.read_text())
+    assert "issue_memory" in data["mcp_servers"]
+    assert {k: v for k, v in data.items() if k != "mcp_servers"} == _loads(config)
+    assert home.cli("--no-agents-md").returncode == 0  # idempotent: still one real block
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == config
+
+
+@needs_toml
+def test_files_converted_to_crlf_reregister_stably_and_remove_to_the_original(home: Home) -> None:
+    config, agents = USER_CONFIG.replace("\n", "\r\n"), "# agents\r\n"
+    home.seed(config=config, agents=agents)
+    assert home.cli().returncode == 0
+
+    def to_crlf() -> None:
+        for path in (home.config, home.agents):
+            path.write_bytes(path.read_bytes().replace(b"\r\n", b"\n").replace(b"\n", b"\r\n"))
+
+    to_crlf()
+    assert home.cli().returncode == 0
+    first = home.config.read_bytes()
+    assert not first.endswith(b"\n\r\n")  # no stray line ending left behind the block
+    assert home.cli().returncode == 0 and home.config.read_bytes() == first
+    to_crlf()
+    result = home.cli("--remove")
+    assert result.returncode == 0, result.stderr
+    assert home.config.read_bytes() == config.encode()
+    assert home.agents.read_bytes() == agents.encode()
+
+
+def test_a_file_changed_by_another_program_during_the_run_is_not_overwritten(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home.seed(config=USER_CONFIG, agents=None)
+    theirs = USER_CONFIG + '\n[projects."/home/u/repo"]\ntrust_level = "trusted"\n'
+    real_backup = rc.make_backup
+
+    def backup_then_another_writer(path: Path) -> Path:
+        made = real_backup(path)
+        path.write_text(theirs)  # another program saves the file at this moment
+        return made
+
+    monkeypatch.setattr(rc, "make_backup", backup_then_another_writer)
+    assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 1
+    assert home.config.read_text() == theirs
+    assert home.backups() == [] and home.leftovers() == []
