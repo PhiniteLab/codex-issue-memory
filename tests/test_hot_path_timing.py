@@ -148,7 +148,7 @@ def report_run(tmp_path_factory: pytest.TempPathFactory) -> tuple[dict[str, Any]
             "--repeats",
             "1",
             "--machine-label",
-            "ci runner",
+            "label-x7q",
         ]
     )
     assert code == 0
@@ -182,7 +182,7 @@ def test_report_schema(report_run: tuple[dict[str, Any], Path, Path]) -> None:
     }
     assert re.fullmatch(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ", environment["timestamp_utc"])
     assert environment["timestamp_utc"].startswith(environment["date_utc"])
-    assert environment["machine_label"] == "ci runner"
+    assert environment["machine_label"] == "label-x7q"
     assert environment["python_version"] == platform.python_version()
     assert isinstance(environment["cpu_model"], str) and environment["cpu_model"]
     assert isinstance(environment["mcp_version"], str) and isinstance(environment["package_version"], str)
@@ -231,7 +231,7 @@ def test_report_name_is_not_a_manifest_file(report_run: tuple[dict[str, Any], Pa
     manifest = set(json.loads(MANIFEST.read_text(encoding="utf-8"))["files"])
     assert path.name not in manifest
     assert path.name.startswith("hot_path_timing_") and path.suffix == ".json"
-    assert "ci-runner" in path.name
+    assert "label-x7q" in path.name
 
 
 def test_refuses_the_paper_results_directory() -> None:
