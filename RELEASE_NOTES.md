@@ -1,4 +1,21 @@
-# Release 0.2.0
+# Unreleased
+
+Changes since the last published state of the repository. The release number is
+set when the release is cut; see `docs/RELEASING.md`.
+
+- **Paper code and pipeline**: the code and offline pipeline of arXiv:2604.27283 (`rl/`, `evaluation/`, `experiments/`, `configs/`, the `issue-memory-paper` CLI, smoke seed data and a reproduction test of the offline smoke results).
+- **Safe upgrades**: schema version 15 adds RL logging tables; an existing database is backed up before pending migrations, and upgrades are serialised.
+- **`RSCB-MC` shadow mode**: records the controller's would-be choices for study. Off by default; enabled only by an explicit truthy `ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`.
+- **Install contract**: a default install does not touch `~/.codex` or the crontab. Codex registration is opt-in (`--register-codex`), `--dry-run` writes nothing, and the new `uninstall.sh` keeps your data unless `--purge-data` is given.
+- **Privacy**: tokens, keys and URL passwords are redacted before storage; data, backup and state files are owner-only (`0600` / `0700`, best effort); `issue-memory-maint schema-version` is read-only; `docs/THREAT_MODEL.md` states what is stored and which risks remain.
+- **Engineering**: one version authority (`pyproject.toml`), CI with lint, types, shell checks, coverage floor, dependency audit and package checks, and a release workflow that runs only for a `v*` tag after CI passes and never rewrites an existing release.
+
+---
+
+# Release 0.2.0 (2026-04-10, never tagged)
+
+This version was prepared on that date but never tagged or published as a
+release; its changes ship with the next release.
 
 Second release of `codex-issue-memory` focused on documentation overhaul, safety fixes, dead code cleanup, and a comprehensive development roadmap.
 
@@ -40,7 +57,7 @@ Second release of `codex-issue-memory` focused on documentation overhaul, safety
 
 ---
 
-# Release 0.1.0
+# Release 0.1.0 (2026-03-29)
 
 Initial public release of `codex-issue-memory`.
 

@@ -33,9 +33,7 @@ def test_validate_plugin_distribution_happy_path(tmp_path: Path) -> None:
         '[project]\nversion = "0.1.0"\n',
         encoding="utf-8",
     )
-    (package_root / "__init__.py").write_text(
-        '__version__ = "0.1.0"\n', encoding="utf-8"
-    )
+    (package_root / "__init__.py").write_text("", encoding="utf-8")
     (plugin_root / "plugin.json").write_text(
         json.dumps(
             {
@@ -72,17 +70,7 @@ def test_validate_plugin_distribution_happy_path(tmp_path: Path) -> None:
         + "\n",
         encoding="utf-8",
     )
-    (tmp_path / "README.md").write_text(
-        "\n".join(
-            [
-                "# Test Project",
-                "## Install Mode A — Standard MCP install",
-                "## Install Mode B — Plugin-wrapper install",
-            ]
-        )
-        + "\n",
-        encoding="utf-8",
-    )
+    (tmp_path / "README.md").write_text("# Test Project\n", encoding="utf-8")
 
     report = validate_module.validate_plugin_distribution(tmp_path)
     assert report.passed is True
@@ -100,9 +88,7 @@ def test_validate_plugin_distribution_flags_missing_interface_field(
         '[project]\nversion = "0.1.0"\n',
         encoding="utf-8",
     )
-    (package_root / "__init__.py").write_text(
-        '__version__ = "0.1.0"\n', encoding="utf-8"
-    )
+    (package_root / "__init__.py").write_text("", encoding="utf-8")
     (plugin_root / "plugin.json").write_text(
         json.dumps(
             {
@@ -123,14 +109,25 @@ def test_validate_plugin_distribution_flags_missing_interface_field(
         encoding="utf-8",
     )
     (tmp_path / ".mcp.json").write_text("{}", encoding="utf-8")
-    (tmp_path / "README.md").write_text(
-        "## Install Mode A — Standard MCP install\n## Install Mode B — Plugin-wrapper install\n",
-        encoding="utf-8",
-    )
+    (tmp_path / "README.md").write_text("# Test Project\n", encoding="utf-8")
 
     report = validate_module.validate_plugin_distribution(tmp_path)
     assert report.passed is False
     assert any("developerName" in failure for failure in report.failures)
+
+
+def test_validate_plugin_distribution_flags_version_mismatch(tmp_path: Path) -> None:
+    (tmp_path / ".codex-plugin").mkdir()
+    (tmp_path / ".codex-plugin" / "plugin.json").write_text(
+        json.dumps({"name": "codex-issue-memory", "version": "9.9.9"}), encoding="utf-8"
+    )
+    (tmp_path / "pyproject.toml").write_text(
+        '[project]\nversion = "0.1.0"\n', encoding="utf-8"
+    )
+
+    report = validate_module.validate_plugin_distribution(tmp_path)
+    assert report.passed is False
+    assert any("single version authority" in failure for failure in report.failures)
 
 
 def test_validate_plugin_distribution_repo_root_passes() -> None:

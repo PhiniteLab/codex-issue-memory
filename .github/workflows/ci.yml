@@ -5,8 +5,33 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # Reused by release.yml, so a release runs the same checks as a pull request.
+  workflow_call:
+
+permissions:
+  contents: read
 
 jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.10"
+      - name: Install (tool versions are pinned in the dev extra)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+      - name: Ruff
+        run: ruff check src tests scripts experiments agent_eval
+      - name: Pyright
+        run: pyright
+      - name: ShellCheck
+        run: shellcheck install.sh uninstall.sh scripts/*.sh
+      - name: Plugin distribution files
+        run: python scripts/validate_plugin_distribution.py
+
   test:
     runs-on: ubuntu-latest
     strategy:
@@ -21,10 +46,64 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e '.[dev]'
-          python -m pip install ruff pyright
-      - name: Ruff (library + tests)
-        run: ruff check src tests scripts
-      - name: Pyright (library + tests)
-        run: pyright
-      - name: Pytest
-        run: python -m pytest -q
+      - name: Migration and upgrade tests
+        run: python -m pytest -q tests/test_migrations.py tests/test_migration_backup.py tests/test_rl_storage_migrations.py
+      - name: End-to-end MCP reuse harness (script; it cannot skip)
+        run: python scripts/e2e_mcp_reuse_harness.py --timeout 30
+      - name: Pytest with coverage floor (COVERAGE_FLOOR in the Makefile)
+        run: make coverage PYTHON=python
+
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install build tools (pinned in the dev extra)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+      - name: Build sdist and wheel
+        run: python -m build
+      - name: Twine check
+        run: twine check dist/*
+      - name: Wheel carries the SQL migrations
+        run: |
+          python - <<'PY'
+          import glob
+          import pathlib
+          import zipfile
+
+          wheel = glob.glob("dist/*.whl")[0]
+          packaged = {
+              name.rsplit("/", 1)[1]
+              for name in zipfile.ZipFile(wheel).namelist()
+              if name.startswith("codex_issue_memory/sql/") and name.endswith(".sql")
+          }
+          source = {path.name for path in pathlib.Path("src/codex_issue_memory/sql").glob("*.sql")}
+          assert source, "no SQL files in the source tree"
+          assert packaged == source, f"wheel is missing SQL files: {sorted(source - packaged)}"
+          print(f"{wheel}: {len(packaged)} SQL files")
+          PY
+      - name: Install the wheel into a clean environment
+        run: |
+          python -m venv "$RUNNER_TEMP/wheel-env"
+          "$RUNNER_TEMP/wheel-env/bin/python" -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/wheel-env/bin/issue-memory-maint" --help > /dev/null
+          "$RUNNER_TEMP/wheel-env/bin/python" -c "import codex_issue_memory as m; print(m.__version__)"
+
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install pip-audit (pinned in the dev extra)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+      - name: Audit the runtime dependencies
+        run: pip-audit .

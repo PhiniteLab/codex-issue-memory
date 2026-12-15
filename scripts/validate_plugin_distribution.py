@@ -60,15 +60,6 @@ def _load_json(path: Path) -> tuple[bool, dict | list | None, str]:
     return True, payload, ""
 
 
-def _has_heading(path: Path, heading: str) -> bool:
-    marker = heading.lower()
-    for line in path.read_text(encoding="utf-8").splitlines():
-        normalized = line.strip().lower()
-        if normalized.startswith("#") and marker in normalized:
-            return True
-    return False
-
-
 def _check(condition: bool, message_ok: str, message_fail: str, checks: list[str], failures: list[str]) -> None:
     checks.append(f"{'OK' if condition else 'FAIL'}: {message_ok if condition else message_fail}")
     if not condition:
@@ -196,21 +187,6 @@ def validate_plugin_distribution(
         checks,
         failures,
     )
-    if readme_path.is_file():
-        _check(
-            _has_heading(readme_path, "install mode a"),
-            "README contains Install Mode A",
-            "README is missing Install Mode A heading",
-            checks,
-            failures,
-        )
-        _check(
-            _has_heading(readme_path, "install mode b"),
-            "README contains Install Mode B",
-            "README is missing Install Mode B heading",
-            checks,
-            failures,
-        )
 
     _check(
         pyproject_path.is_file(),
@@ -226,7 +202,7 @@ def validate_plugin_distribution(
         checks,
         failures,
     )
-    if pyproject_path.is_file() and package_init_path.is_file() and plugin_path.is_file():
+    if pyproject_path.is_file() and plugin_path.is_file():
         pyproject_ok, pyproject_version, pyproject_error = _extract_version(
             pyproject_path, r'^version\s*=\s*"([^"]+)"'
         )
@@ -237,21 +213,11 @@ def validate_plugin_distribution(
             checks,
             failures,
         )
-        init_ok, package_init_version, init_error = _extract_version(
-            package_init_path, r'^__version__\s*=\s*"([^"]+)"'
-        )
-        _check(
-            init_ok,
-            "package __init__ version was extracted",
-            init_error,
-            checks,
-            failures,
-        )
-        if pyproject_ok and init_ok and plugin_ok and isinstance(plugin_payload, dict):
+        if pyproject_ok and plugin_ok and isinstance(plugin_payload, dict):
             _check(
-                plugin_payload.get("version") == pyproject_version == package_init_version,
-                "plugin.json version matches project/package version",
-                "plugin.json version must match pyproject.toml and src/codex_issue_memory/__init__.py",
+                plugin_payload.get("version") == pyproject_version,
+                "plugin.json version matches pyproject.toml",
+                "plugin.json version must match pyproject.toml, the single version authority",
                 checks,
                 failures,
             )

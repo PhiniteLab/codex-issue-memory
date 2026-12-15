@@ -16,8 +16,13 @@ from .settings import Settings
 
 
 StatusDict = dict[str, Any]
+PREFLIGHT_IMPORT = "import mcp.server.fastmcp"
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 SOURCE_ROOT = PROJECT_ROOT / "src"
+
+
+class HarnessError(RuntimeError):
+    """The harness cannot give a verdict (not a failed contract check)."""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -133,8 +138,47 @@ def choose_repo_python(repo_root: Path) -> str:
     return sys.executable
 
 
+def check_server_interpreter(python: str) -> None:
+    """Fail fast unless ``python`` can import the real MCP SDK.
+
+    Without it ``server.py`` falls back to a shim that registers a lifecycle slot
+    and exits within a fraction of a second, so the contract check would time out
+    or, on a warm bytecode cache, pass although no MCP server ever ran.
+    """
+    try:
+        probe = subprocess.run(
+            [python, "-c", PREFLIGHT_IMPORT],
+            capture_output=True,
+            text=True,
+            timeout=60,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise HarnessError(f"Cannot run the server interpreter {python!r}: {exc}") from exc
+    if probe.returncode != 0:
+        detail = probe.stderr.strip().splitlines()[-1:] or [f"exit code {probe.returncode}"]
+        raise HarnessError(
+            f"The server interpreter {python!r} cannot import 'mcp.server.fastmcp' "
+            f"({detail[0]}). Install the 'mcp' package into it, for example "
+            "`python -m pip install -e .`."
+        )
+
+
+def _raise_if_exited(processes: Sequence[subprocess.Popen[str]]) -> None:
+    for proc in processes:
+        returncode = proc.poll()
+        if returncode is not None:
+            stderr = proc.stderr.read().strip() if proc.stderr else ""
+            raise HarnessError(
+                f"A launched server exited early with code {returncode}; stderr: {stderr or '(empty)'}"
+            )
+
+
 def wait_for_active_count(
-    base_env: dict[str, str], expected: int, timeout: float
+    base_env: dict[str, str],
+    expected: int,
+    timeout: float,
+    processes: Sequence[subprocess.Popen[str]] = (),
 ) -> StatusDict:
     deadline = time.time() + timeout
     last_status: StatusDict = {}
@@ -171,6 +215,7 @@ def wait_for_active_count(
         }
     ):
         while time.time() < deadline:
+            _raise_if_exited(processes)
             last_status = read_server_lifecycle_status(Settings.from_env()).to_dict()
             if int(cast(int, last_status.get("active_count", 0) or 0)) == expected:
                 return last_status
@@ -202,6 +247,8 @@ def _active_owner_keys(status: StatusDict) -> list[str]:
 
 
 def run_harness(timeout: float) -> StatusDict:
+    server_python = choose_repo_python(PROJECT_ROOT)
+    check_server_interpreter(server_python)
     with tempfile.TemporaryDirectory(
         prefix="issue-memory-e2e-reuse-harness-"
     ) as temp_dir:
@@ -222,7 +269,7 @@ def run_harness(timeout: float) -> StatusDict:
         write_session(sessions_root, sibling_main_thread)
 
         server_cmd = [
-            choose_repo_python(PROJECT_ROOT),
+            server_python,
             "-m",
             "codex_issue_memory.server",
         ]
@@ -252,7 +299,9 @@ def run_harness(timeout: float) -> StatusDict:
                 text=True,
             )
             processes.append(main_proc)
-            first_status = wait_for_active_count(base_env, expected=1, timeout=timeout)
+            first_status = wait_for_active_count(
+                base_env, expected=1, timeout=timeout, processes=processes
+            )
             payload["main_status"] = first_status
 
             with patched_env({**base_env, "CODEX_THREAD_ID": subagent_thread}):
@@ -284,7 +333,7 @@ def run_harness(timeout: float) -> StatusDict:
                 "stderr": duplicate.stderr.strip(),
             }
             post_duplicate_status = wait_for_active_count(
-                base_env, expected=1, timeout=timeout
+                base_env, expected=1, timeout=timeout, processes=processes
             )
             payload["post_duplicate_status"] = post_duplicate_status
 
@@ -302,7 +351,9 @@ def run_harness(timeout: float) -> StatusDict:
                 text=True,
             )
             processes.append(sibling_proc)
-            second_status = wait_for_active_count(base_env, expected=2, timeout=timeout)
+            second_status = wait_for_active_count(
+                base_env, expected=2, timeout=timeout, processes=processes
+            )
             payload["coexistence_status"] = second_status
 
             active_owner_keys = _active_owner_keys(second_status)
@@ -364,7 +415,11 @@ def harness_succeeded(payload: StatusDict) -> bool:
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parse_args(argv)
-    payload = run_harness(timeout=args.timeout)
+    try:
+        payload = run_harness(timeout=args.timeout)
+    except HarnessError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
     if args.json:
         print(json.dumps(payload, indent=2, sort_keys=True))
     else:

@@ -4,6 +4,7 @@ message: >-
   preferred-citation entry below.
 type: software
 title: codex-issue-memory
+version: 0.1.0
 abstract: >-
   Local-first MCP issue-memory server for Codex, together with the offline
   benchmark and reporting pipeline of the RSCB-MC risk-sensitive contextual

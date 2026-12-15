@@ -1,10 +1,43 @@
 # Changelog
 
-All notable changes to this project should be documented in this file.
+All notable changes to this project are documented in this file, newest first.
+Dates are git commit dates.
 
 The format is intentionally simple and human-readable.
 
-## 0.2.0 (2025-07-21)
+## Unreleased
+
+Changes since the last published state of the repository. The version number
+for this release is set when it is cut (see `docs/RELEASING.md`).
+
+### Added
+
+- the code and offline pipeline of the paper arXiv:2604.27283 (risk-sensitive contextual-bandit memory controller, `RSCB-MC`): the `rl/` and `evaluation/` packages, the `issue-memory-paper` CLI, `experiments/`, `configs/`, the smoke seed data in `data/paper_seed`, `make paper-*` targets and a reproduction test of the offline smoke results
+- schema version 15 (migration `015_rl_storage_logging`): tables that log RL decisions and rewards
+- a database backup before any pending migration is applied, so an upgrade can be rolled back; upgrades are serialised and backup pruning never touches the live database
+- `RSCB-MC` shadow mode: records what the controller would have chosen, for later study. It is off by default and turns on only for an explicit truthy `ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`
+- install contract: a default `install.sh` no longer touches `~/.codex` or the crontab; Codex registration is opt-in (`--register-codex`), `--dry-run` prints every action and writes nothing, unknown flags exit 2, and the new `uninstall.sh` keeps stored data unless `--purge-data` is given
+- `scripts/register_codex.py` writes `config.toml` and `AGENTS.md` atomically with a backup, refuses unmarked or broken blocks, is idempotent and supports `--remove`
+- `docs/THREAT_MODEL.md`: what is stored, trust boundaries, mitigations and the residual risks
+- one version authority (`pyproject.toml`), checked by `tests/test_version_consistency.py`; `codex_issue_memory.__version__` and `agent_eval.__version__` derive from it
+- continuous integration with lint, type check, shell check, tests with a coverage floor, a dependency audit, a package build with metadata check, and a release workflow that runs only for a `v*` tag after those checks pass
+
+### Changed
+
+- tokens, API keys and URL passwords are redacted in every stored field and in the logged query
+- database, backup and state files are created with owner-only modes (`0600` / `0700`, best effort)
+- `issue-memory-maint schema-version` is read-only
+- the end-to-end MCP reuse harness checks that the server interpreter has the `mcp` package before it starts and reports a server that exited at once, instead of waiting out a timeout
+- `tomli` is a dependency on Python 3.10
+
+### Fixed
+
+- the release workflow no longer rewrites the notes of a release that already exists
+
+## 0.2.0 (2026-04-10, never tagged)
+
+This version was prepared in the repository but never tagged or published as a
+release; its changes ship with the next release. The date is the git commit date.
 
 ### Added
 

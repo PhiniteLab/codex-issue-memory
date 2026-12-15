@@ -12,6 +12,8 @@ SEEDS ?= 0,1
 FULL_DATA_DIR ?= data/paper_benchmark
 FULL_SEEDS ?= 0,1,2,3,4,5,6,7,8,9
 AGENT_MAX_STEPS ?= 8
+# Minimum total test coverage (percent of src/codex_issue_memory); CI runs `make coverage`.
+COVERAGE_FLOOR ?= 80
 
 .PHONY: \
 	paper-build-smoke \
@@ -31,7 +33,9 @@ AGENT_MAX_STEPS ?= 8
 	paper-plots \
 	paper-all-smoke \
 	paper-all-full \
-	paper-verify-smoke
+	paper-verify-smoke \
+	coverage \
+	ci
 
 paper-build-smoke:
 	$(PAPER_CLI) build-smoke --seed $(SEED) --output-dir data/paper_seed
@@ -114,3 +118,13 @@ paper-all-full:
 # with the golden sha256 manifest (tests/fixtures/paper_smoke_sha256.json).
 paper-verify-smoke:
 	$(PYTHON) -m pytest -q -p no:cacheprovider tests/test_paper_smoke_reproduction.py
+
+coverage:
+	$(PYTHON) -m pytest -q --cov=codex_issue_memory --cov-report=term --cov-fail-under=$(COVERAGE_FLOOR)
+
+# The checks CI runs, in the order it runs them (shellcheck, build and audit: see ci.yml).
+ci:
+	$(PYTHON) -m ruff check src tests scripts experiments agent_eval
+	$(PYTHON) -m pyright
+	$(PYTHON) scripts/validate_plugin_distribution.py
+	$(MAKE) coverage PYTHON=$(PYTHON)

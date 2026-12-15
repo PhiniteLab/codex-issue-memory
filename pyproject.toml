@@ -24,11 +24,19 @@ classifiers = [
 ]
 dependencies = [
   "mcp[cli]>=1.0.0,<2.0.0",
+  "tomli>=1.1.0; python_version < \"3.11\"",
 ]
 
 [project.optional-dependencies]
+# Tool versions are the ones CI runs; bump them deliberately.
 dev = [
   "pytest>=8.0.0",
+  "pytest-cov==7.1.0",
+  "ruff==0.17.7",
+  "pyright==1.1.414",
+  "pip-audit==2.10.1",
+  "build==1.6.1",
+  "twine==7.0.0",
 ]
 # Optional: figures of the paper pipeline (`make paper-plots`) only.
 paper = [
