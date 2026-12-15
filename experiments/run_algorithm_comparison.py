@@ -342,21 +342,32 @@ def parse_seeds(raw: str | Sequence[int] | None) -> list[int]:
 
 
 def load_json_config(path: str | Path | None) -> dict[str, Any]:
+    """Load one JSON config; ``None`` means "no config", a missing file is an error."""
+
     if path is None:
         return {}
     config_path = Path(path)
-    if not config_path.exists():
-        return {}
+    if not config_path.is_file():
+        raise FileNotFoundError(
+            f"config file not found: {config_path.resolve()} (working directory: {Path.cwd()}); "
+            "pass an existing path or run from the repository root"
+        )
     payload = json.loads(config_path.read_text(encoding="utf-8"))
     return payload if isinstance(payload, dict) else {}
 
 
 def load_method_configs(config_dir: str | Path) -> dict[str, dict[str, Any]]:
     directory = Path(config_dir)
+    if not directory.is_dir():
+        raise FileNotFoundError(
+            f"config directory not found: {directory.resolve()} (working directory: {Path.cwd()}); "
+            "pass --config-dir or run from the repository root"
+        )
+    paths = sorted(directory.glob("*.json"))
+    if not paths:
+        raise FileNotFoundError(f"config directory has no *.json files: {directory.resolve()}")
     configs: dict[str, dict[str, Any]] = {}
-    if not directory.exists():
-        return configs
-    for path in sorted(directory.glob("*.json")):
+    for path in paths:
         config = load_json_config(path)
         method = str(config.get("method_name") or path.stem)
         configs[method] = config
@@ -610,6 +621,12 @@ def evaluate_algorithm_comparison(
     default_config = configs.get("reward_default", {})
     seed_list = [int(seed) for seed in seeds] or list(DEFAULT_SEEDS)
     method_list = [str(method) for method in methods]
+    missing = [m for m in method_list if m not in configs and m != "oracle_upper_bound"]
+    if missing:
+        raise FileNotFoundError(
+            f"no config for method(s) {', '.join(missing)} in {Path(config_dir).resolve()}; "
+            "expected <method>.json (or reward_default.json for the static baselines)"
+        )
 
     by_method: dict[str, list[dict[str, Any]]] = {method: [] for method in method_list}
     for seed in seed_list:

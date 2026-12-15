@@ -155,11 +155,16 @@ def _read_jsonl_if_present(path: Path) -> list[Any]:
 
 
 def load_config(path: str | Path | None) -> dict[str, Any]:
+    """Load the paper config; ``None`` means "no config", a missing file is an error."""
+
     if path is None:
         return {}
     config_path = Path(path)
-    if not config_path.exists():
-        return {}
+    if not config_path.is_file():
+        raise FileNotFoundError(
+            f"config file not found: {config_path.resolve()} (working directory: {Path.cwd()}); "
+            "pass an existing path or run from the repository root"
+        )
     data = json.loads(config_path.read_text(encoding="utf-8"))
     return data if isinstance(data, dict) else {}
 
