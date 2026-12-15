@@ -33,9 +33,3 @@ Operations and safety:
 - **Live evaluation.** Measure retrieval policies in real Codex sessions (baseline decision policy, strategy overlay, RSCB-MC) before any statement that adaptive strategy selection helps. Until then the overlay and RSCB-MC stay in shadow mode.
 - **Benchmark documentation.** State, for every compared policy in the benchmark reports, how it is configured and which implementation it shares with the others, so that a reader can see what a difference between two rows consists of.
 - **Releases.** Tagged releases built by CI; the procedure is in [RELEASING.md](RELEASING.md).
-
-## Not planned
-
-- native Windows or macOS support (see [COMPATIBILITY.md](COMPATIBILITY.md));
-- a hosted or multi-user service: the MCP server has no caller authentication and is meant to run locally for one user;
-- merging this project with `rl-developer-memory`, a separate public project (see the root [README](../README.md#related-repositories)).

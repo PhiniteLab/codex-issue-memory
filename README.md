@@ -161,7 +161,7 @@ data/, configs/, experiments/       seed data and configuration for the paper pi
 
 ## Related repositories
 
-[`PhiniteLab/rl-developer-memory`](https://github.com/PhiniteLab/rl-developer-memory) is a separate, public MCP memory server for Codex. By its own description it is an "RL & control-aware MCP memory system for structured experiment tracking, theory audit, and safe pattern reuse": it stores debugging knowledge in SQLite like this project and adds an optional audit layer for reinforcement-learning and control experiments. `codex-issue-memory` is the general-purpose coding-agent memory, and the paper's RSCB-MC controller ships here as a shadow-mode research module. The two are independent projects with different Python packages and no code coupling, and no merge is planned.
+[`PhiniteLab/rl-developer-memory`](https://github.com/PhiniteLab/rl-developer-memory) is a separate, public MCP memory server for Codex. By its own description it is an "RL & control-aware MCP memory system for structured experiment tracking, theory audit, and safe pattern reuse": it stores debugging knowledge in SQLite like this project and adds an optional audit layer for reinforcement-learning and control experiments. `codex-issue-memory` is the general-purpose coding-agent memory, and the paper's RSCB-MC controller ships here as a shadow-mode research module. The two are independent projects with different Python packages and no code coupling.
 
 ## Contributing
 
