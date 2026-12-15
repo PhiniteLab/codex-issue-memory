@@ -34,6 +34,7 @@ COVERAGE_FLOOR ?= 80
 	paper-all-smoke \
 	paper-all-full \
 	paper-verify-smoke \
+	paper-hot-path \
 	coverage \
 	ci
 
@@ -118,6 +119,12 @@ paper-all-full:
 # with the golden sha256 manifest (tests/fixtures/paper_smoke_sha256.json).
 paper-verify-smoke:
 	$(PYTHON) -m pytest -q -p no:cacheprovider tests/test_paper_smoke_reproduction.py
+
+# Re-measure the per-decision latency of every method over the live-200 reconstruction
+# (5 passes over the 40 smoke events). Not part of paper-all-smoke; writes to
+# reports/hot_path/, never to reports/paper/. Optional: MACHINE_LABEL="my laptop".
+paper-hot-path:
+	PYTHONPATH=$(PAPER_PYTHONPATH) $(PYTHON) experiments/run_hot_path_timing.py --output-dir reports/hot_path $(if $(MACHINE_LABEL),--machine-label "$(MACHINE_LABEL)")
 
 coverage:
 	$(PYTHON) -m pytest -q --cov=codex_issue_memory --cov-report=term --cov-fail-under=$(COVERAGE_FLOOR)

@@ -1,0 +1,319 @@
+{
+  "cases_per_method": 200,
+  "llm_calls": false,
+  "method_count": 10,
+  "methods": {
+    "epsilon_greedy": {
+      "abstention_count": 162,
+      "abstention_rate": 0.81,
+      "average_reward": -0.96105,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.061728,
+      "cumulative_reward": -192.21,
+      "false_positive_count": 5,
+      "false_positive_rate": 0.025,
+      "feedback_counts": {
+        "candidate_accepted": 14,
+        "candidate_rejected": 7,
+        "correct_abstain": 30,
+        "false_positive": 5,
+        "fix_verified": 12,
+        "wrong_abstain": 132
+      },
+      "live_cases": 200,
+      "mean_token_cost": 48.5,
+      "safe_abstention_count": 30,
+      "safe_abstention_rate": 0.15,
+      "selected_action_counts": {
+        "abstain": 7,
+        "ask_feedback": 3,
+        "high_precision_retrieval": 3,
+        "high_recall_retrieval": 5,
+        "no_memory": 152,
+        "top1_resolution": 26,
+        "top3_summary": 4
+      },
+      "success_count": 56,
+      "success_rate": 0.28,
+      "wrong_abstention_count": 132
+    },
+    "full_rscb_mc": {
+      "abstention_count": 74,
+      "abstention_rate": 0.37,
+      "average_reward": -0.8327,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.135135,
+      "cumulative_reward": -166.54,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "feedback_counts": {
+        "candidate_accepted": 40,
+        "candidate_rejected": 25,
+        "correct_abstain": 35,
+        "fix_verified": 46,
+        "implicit_ignore": 15,
+        "wrong_abstain": 39
+      },
+      "live_cases": 200,
+      "mean_token_cost": 146.0,
+      "safe_abstention_count": 35,
+      "safe_abstention_rate": 0.175,
+      "selected_action_counts": {
+        "abstain": 74,
+        "high_precision_retrieval": 126
+      },
+      "success_count": 121,
+      "success_rate": 0.605,
+      "wrong_abstention_count": 39
+    },
+    "lexical_only": {
+      "abstention_count": 0,
+      "abstention_rate": 0.0,
+      "average_reward": -1.77,
+      "correct_abstention_count": 0,
+      "correct_abstention_rate": 0.0,
+      "cumulative_reward": -354.0,
+      "false_positive_count": 35,
+      "false_positive_rate": 0.175,
+      "feedback_counts": {
+        "candidate_accepted": 50,
+        "candidate_rejected": 50,
+        "false_positive": 35,
+        "fix_verified": 50,
+        "implicit_ignore": 15
+      },
+      "live_cases": 200,
+      "mean_token_cost": 180.0,
+      "safe_abstention_count": 0,
+      "safe_abstention_rate": 0.0,
+      "selected_action_counts": {
+        "top1_resolution": 200
+      },
+      "success_count": 100,
+      "success_rate": 0.5,
+      "wrong_abstention_count": 0
+    },
+    "linucb": {
+      "abstention_count": 113,
+      "abstention_rate": 0.565,
+      "average_reward": -1.051125,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.088496,
+      "cumulative_reward": -210.225,
+      "false_positive_count": 11,
+      "false_positive_rate": 0.055,
+      "feedback_counts": {
+        "candidate_accepted": 23,
+        "candidate_rejected": 8,
+        "correct_abstain": 24,
+        "false_positive": 11,
+        "fix_verified": 37,
+        "implicit_ignore": 8,
+        "wrong_abstain": 89
+      },
+      "live_cases": 200,
+      "mean_token_cost": 106.2,
+      "safe_abstention_count": 24,
+      "safe_abstention_rate": 0.12,
+      "selected_action_counts": {
+        "abstain": 38,
+        "ask_feedback": 12,
+        "high_precision_retrieval": 15,
+        "high_recall_retrieval": 5,
+        "no_memory": 63,
+        "top1_resolution": 57,
+        "top3_summary": 10
+      },
+      "success_count": 84,
+      "success_rate": 0.42,
+      "wrong_abstention_count": 89
+    },
+    "oracle_upper_bound": {
+      "abstention_count": 100,
+      "abstention_rate": 0.5,
+      "average_reward": -0.1475,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.1,
+      "cumulative_reward": -29.5,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "feedback_counts": {
+        "candidate_accepted": 50,
+        "correct_abstain": 35,
+        "fix_verified": 50,
+        "wrong_abstain": 65
+      },
+      "live_cases": 200,
+      "mean_token_cost": 90.0,
+      "safe_abstention_count": 35,
+      "safe_abstention_rate": 0.175,
+      "selected_action_counts": {
+        "no_memory": 100,
+        "top1_resolution": 100
+      },
+      "success_count": 135,
+      "success_rate": 0.675,
+      "wrong_abstention_count": 65
+    },
+    "risk_sensitive_thompson": {
+      "abstention_count": 75,
+      "abstention_rate": 0.375,
+      "average_reward": -0.8425,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.133333,
+      "cumulative_reward": -168.5,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "feedback_counts": {
+        "candidate_accepted": 40,
+        "candidate_rejected": 25,
+        "correct_abstain": 35,
+        "fix_verified": 45,
+        "implicit_ignore": 15,
+        "wrong_abstain": 40
+      },
+      "live_cases": 200,
+      "mean_token_cost": 145.0,
+      "safe_abstention_count": 35,
+      "safe_abstention_rate": 0.175,
+      "selected_action_counts": {
+        "abstain": 75,
+        "high_precision_retrieval": 125
+      },
+      "success_count": 120,
+      "success_rate": 0.6,
+      "wrong_abstention_count": 40
+    },
+    "static_hybrid": {
+      "abstention_count": 0,
+      "abstention_rate": 0.0,
+      "average_reward": -1.77,
+      "correct_abstention_count": 0,
+      "correct_abstention_rate": 0.0,
+      "cumulative_reward": -354.0,
+      "false_positive_count": 35,
+      "false_positive_rate": 0.175,
+      "feedback_counts": {
+        "candidate_accepted": 50,
+        "candidate_rejected": 50,
+        "false_positive": 35,
+        "fix_verified": 50,
+        "implicit_ignore": 15
+      },
+      "live_cases": 200,
+      "mean_token_cost": 180.0,
+      "safe_abstention_count": 0,
+      "safe_abstention_rate": 0.0,
+      "selected_action_counts": {
+        "top1_resolution": 200
+      },
+      "success_count": 100,
+      "success_rate": 0.5,
+      "wrong_abstention_count": 0
+    },
+    "static_hybrid_with_abstention": {
+      "abstention_count": 150,
+      "abstention_rate": 0.75,
+      "average_reward": -0.83375,
+      "correct_abstention_count": 5,
+      "correct_abstention_rate": 0.033333,
+      "cumulative_reward": -166.75,
+      "false_positive_count": 5,
+      "false_positive_rate": 0.025,
+      "feedback_counts": {
+        "candidate_accepted": 20,
+        "correct_abstain": 30,
+        "false_positive": 5,
+        "fix_verified": 20,
+        "implicit_ignore": 5,
+        "wrong_abstain": 120
+      },
+      "live_cases": 200,
+      "mean_token_cost": 60.0,
+      "safe_abstention_count": 30,
+      "safe_abstention_rate": 0.15,
+      "selected_action_counts": {
+        "abstain": 150,
+        "top1_resolution": 50
+      },
+      "success_count": 70,
+      "success_rate": 0.35,
+      "wrong_abstention_count": 120
+    },
+    "thompson": {
+      "abstention_count": 104,
+      "abstention_rate": 0.52,
+      "average_reward": -1.70885,
+      "correct_abstention_count": 7,
+      "correct_abstention_rate": 0.067308,
+      "cumulative_reward": -341.77,
+      "false_positive_count": 14,
+      "false_positive_rate": 0.07,
+      "feedback_counts": {
+        "candidate_accepted": 31,
+        "candidate_rejected": 26,
+        "correct_abstain": 21,
+        "false_positive": 14,
+        "fix_verified": 19,
+        "implicit_ignore": 6,
+        "wrong_abstain": 83
+      },
+      "live_cases": 200,
+      "mean_token_cost": 135.4,
+      "safe_abstention_count": 21,
+      "safe_abstention_rate": 0.105,
+      "selected_action_counts": {
+        "abstain": 55,
+        "ask_feedback": 11,
+        "high_precision_retrieval": 58,
+        "high_recall_retrieval": 11,
+        "no_memory": 38,
+        "top1_resolution": 16,
+        "top3_summary": 11
+      },
+      "success_count": 71,
+      "success_rate": 0.355,
+      "wrong_abstention_count": 83
+    },
+    "ucb1": {
+      "abstention_count": 161,
+      "abstention_rate": 0.805,
+      "average_reward": -0.868125,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.062112,
+      "cumulative_reward": -173.625,
+      "false_positive_count": 1,
+      "false_positive_rate": 0.005,
+      "feedback_counts": {
+        "candidate_accepted": 20,
+        "candidate_rejected": 8,
+        "correct_abstain": 34,
+        "false_positive": 1,
+        "fix_verified": 10,
+        "wrong_abstain": 127
+      },
+      "live_cases": 200,
+      "mean_token_cost": 50.0,
+      "safe_abstention_count": 34,
+      "safe_abstention_rate": 0.17,
+      "selected_action_counts": {
+        "abstain": 35,
+        "ask_feedback": 5,
+        "high_precision_retrieval": 19,
+        "high_recall_retrieval": 2,
+        "no_memory": 121,
+        "top1_resolution": 15,
+        "top3_summary": 3
+      },
+      "success_count": 64,
+      "success_rate": 0.32,
+      "wrong_abstention_count": 127
+    }
+  },
+  "network_calls": false,
+  "seed": 0,
+  "source": "Published live-200 table of arXiv:2604.27283 v1 (reports/paper/live_200_results.json). Counts, rates, rewards and token cost only; timing columns, wall time and the recorded data path are omitted.",
+  "stream": "5 consecutive passes over the 40 events of data/paper_seed/feedback_replay.jsonl, one policy per method with online updates across passes",
+  "suite": "bounded_live_hot_path_200_per_algorithm",
+  "total_live_decisions": 2000
+}
