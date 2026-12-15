@@ -2439,6 +2439,327 @@ class IssueMemoryStore:
             "arms": arms,
         }
 
+    # ------------------------------------------------------------------
+    # RL storage logging
+    # ------------------------------------------------------------------
+
+    def _decode_rl_policy_decision_row(
+        self, row: sqlite3.Row | dict[str, Any]
+    ) -> dict[str, Any]:
+        data = dict(row)
+        data["state"] = self._json_loads(data.pop("state_json", "{}"), fallback={})
+        data["action_scores"] = self._json_loads(
+            data.pop("action_scores_json", "{}"), fallback={}
+        )
+        data["selected_score"] = float(data.get("selected_score", 0.0))
+        data["risk_estimate"] = float(data.get("risk_estimate", 0.0))
+        return data
+
+    def insert_rl_policy_decision(
+        self,
+        *,
+        policy_name: str,
+        selected_action: str,
+        state: dict[str, Any],
+        action_scores: dict[str, float],
+        selected_score: float,
+        risk_estimate: float,
+        retrieval_event_id: int | None = None,
+        experiment_run_id: int | None = None,
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO rl_policy_decisions(
+                    retrieval_event_id, experiment_run_id, policy_name, selected_action,
+                    state_json, action_scores_json, selected_score, risk_estimate, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    retrieval_event_id,
+                    experiment_run_id,
+                    policy_name,
+                    selected_action,
+                    self._json_dumps(state),
+                    self._json_dumps(action_scores),
+                    float(selected_score),
+                    float(risk_estimate),
+                    now,
+                ),
+            )
+            if cur.lastrowid is None:
+                raise RuntimeError("Failed to determine RL policy decision id")
+            row = conn.execute(
+                "SELECT * FROM rl_policy_decisions WHERE id = ?",
+                (int(cur.lastrowid),),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("RL policy decision row could not be loaded after insert")
+        return self._decode_rl_policy_decision_row(row)
+
+    def insert_rl_reward_components(
+        self,
+        *,
+        policy_decision_id: int,
+        feedback_type: str,
+        total_reward: float,
+        verified_fix_reward: float = 0.0,
+        accepted_reward: float = 0.0,
+        correct_abstain_reward: float = 0.0,
+        false_positive_penalty: float = 0.0,
+        rejected_penalty: float = 0.0,
+        latency_penalty: float = 0.0,
+        token_penalty: float = 0.0,
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO rl_reward_components(
+                    policy_decision_id, feedback_type, total_reward,
+                    verified_fix_reward, accepted_reward, correct_abstain_reward,
+                    false_positive_penalty, rejected_penalty, latency_penalty,
+                    token_penalty, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    policy_decision_id,
+                    feedback_type,
+                    float(total_reward),
+                    float(verified_fix_reward),
+                    float(accepted_reward),
+                    float(correct_abstain_reward),
+                    float(false_positive_penalty),
+                    float(rejected_penalty),
+                    float(latency_penalty),
+                    float(token_penalty),
+                    now,
+                ),
+            )
+            if cur.lastrowid is None:
+                raise RuntimeError("Failed to determine RL reward components id")
+            row = conn.execute(
+                "SELECT * FROM rl_reward_components WHERE id = ?",
+                (int(cur.lastrowid),),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("RL reward components row could not be loaded after insert")
+        return dict(row)
+
+    def _decode_experiment_run_row(
+        self, row: sqlite3.Row | dict[str, Any]
+    ) -> dict[str, Any]:
+        data = dict(row)
+        data["config"] = self._json_loads(data.pop("config_json", "{}"), fallback={})
+        return data
+
+    def create_experiment_run(
+        self,
+        *,
+        run_name: str,
+        config: dict[str, Any],
+        seed: int,
+        git_commit: str | None = None,
+        status: str = "running",
+    ) -> dict[str, Any]:
+        if status not in {"running", "completed", "failed", "cancelled"}:
+            raise ValueError(f"Invalid experiment run status: {status!r}")
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO experiment_runs(
+                    run_name, config_json, git_commit, seed, started_at, status
+                ) VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    run_name,
+                    self._json_dumps(config),
+                    git_commit,
+                    int(seed),
+                    now,
+                    status,
+                ),
+            )
+            if cur.lastrowid is None:
+                raise RuntimeError("Failed to determine experiment run id")
+            row = conn.execute(
+                "SELECT * FROM experiment_runs WHERE id = ?", (int(cur.lastrowid),)
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("Experiment run row could not be loaded after insert")
+        return self._decode_experiment_run_row(row)
+
+    def complete_experiment_run(
+        self, experiment_run_id: int, *, status: str = "completed"
+    ) -> dict[str, Any]:
+        if status not in {"completed", "failed", "cancelled"}:
+            raise ValueError(f"Invalid terminal experiment run status: {status!r}")
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            conn.execute(
+                """
+                UPDATE experiment_runs
+                SET completed_at = ?, status = ?
+                WHERE id = ?
+                """,
+                (now, status, experiment_run_id),
+            )
+            row = conn.execute(
+                "SELECT * FROM experiment_runs WHERE id = ?", (experiment_run_id,)
+            ).fetchone()
+        if row is None:
+            raise KeyError(f"Experiment run not found: {experiment_run_id}")
+        return self._decode_experiment_run_row(row)
+
+    def insert_experiment_metric(
+        self,
+        *,
+        experiment_run_id: int,
+        metric_name: str,
+        metric_value: float,
+        split_name: str = "",
+        method_name: str = "",
+        seed: int | None = None,
+        ci_low: float | None = None,
+        ci_high: float | None = None,
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO experiment_metrics(
+                    experiment_run_id, metric_name, metric_value, split_name,
+                    method_name, seed, ci_low, ci_high, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    experiment_run_id,
+                    metric_name,
+                    float(metric_value),
+                    split_name,
+                    method_name,
+                    seed,
+                    ci_low,
+                    ci_high,
+                    now,
+                ),
+            )
+            if cur.lastrowid is None:
+                raise RuntimeError("Failed to determine experiment metric id")
+            row = conn.execute(
+                "SELECT * FROM experiment_metrics WHERE id = ?", (int(cur.lastrowid),)
+            ).fetchone()
+        if row is None:
+            raise RuntimeError("Experiment metric row could not be loaded after insert")
+        return dict(row)
+
+    def get_experiment_metrics(
+        self,
+        experiment_run_id: int,
+        *,
+        metric_name: str | None = None,
+        split_name: str | None = None,
+        method_name: str | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses = ["experiment_run_id = ?"]
+        args: list[Any] = [experiment_run_id]
+        if metric_name is not None:
+            clauses.append("metric_name = ?")
+            args.append(metric_name)
+        if split_name is not None:
+            clauses.append("split_name = ?")
+            args.append(split_name)
+        if method_name is not None:
+            clauses.append("method_name = ?")
+            args.append(method_name)
+        with self.managed_connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM experiment_metrics
+                WHERE {' AND '.join(clauses)}
+                ORDER BY created_at ASC, id ASC
+                """,
+                args,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
+    def insert_algorithm_comparison_result(
+        self,
+        *,
+        experiment_run_id: int,
+        method_name: str,
+        seed: int,
+        average_reward: float,
+        cumulative_reward: float,
+        false_positive_rate: float,
+        correct_abstention_rate: float,
+        verified_reuse_rate: float,
+        regret_proxy_vs_oracle: float,
+        risk_adjusted_utility: float,
+    ) -> dict[str, Any]:
+        now = utc_now_iso()
+        with self.managed_connection(immediate=True) as conn:
+            cur = conn.execute(
+                """
+                INSERT INTO algorithm_comparison_results(
+                    experiment_run_id, method_name, seed, average_reward,
+                    cumulative_reward, false_positive_rate, correct_abstention_rate,
+                    verified_reuse_rate, regret_proxy_vs_oracle,
+                    risk_adjusted_utility, created_at
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    experiment_run_id,
+                    method_name,
+                    int(seed),
+                    float(average_reward),
+                    float(cumulative_reward),
+                    float(false_positive_rate),
+                    float(correct_abstention_rate),
+                    float(verified_reuse_rate),
+                    float(regret_proxy_vs_oracle),
+                    float(risk_adjusted_utility),
+                    now,
+                ),
+            )
+            if cur.lastrowid is None:
+                raise RuntimeError(
+                    "Failed to determine algorithm comparison result id"
+                )
+            row = conn.execute(
+                "SELECT * FROM algorithm_comparison_results WHERE id = ?",
+                (int(cur.lastrowid),),
+            ).fetchone()
+        if row is None:
+            raise RuntimeError(
+                "Algorithm comparison result row could not be loaded after insert"
+            )
+        return dict(row)
+
+    def get_algorithm_comparison_results(
+        self,
+        experiment_run_id: int,
+        *,
+        method_name: str | None = None,
+    ) -> list[dict[str, Any]]:
+        clauses = ["experiment_run_id = ?"]
+        args: list[Any] = [experiment_run_id]
+        if method_name is not None:
+            clauses.append("method_name = ?")
+            args.append(method_name)
+        with self.managed_connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT * FROM algorithm_comparison_results
+                WHERE {' AND '.join(clauses)}
+                ORDER BY method_name ASC, seed ASC, id ASC
+                """,
+                args,
+            ).fetchall()
+        return [dict(row) for row in rows]
+
     def _decode_preference_rule_row(
         self, row: sqlite3.Row | dict[str, Any]
     ) -> dict[str, Any]:

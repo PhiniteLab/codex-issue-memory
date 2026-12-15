@@ -1,0 +1,36 @@
+{
+  "dataset_dir": "data/paper_seed",
+  "enabled_features": [
+    "lexical"
+  ],
+  "method_name": "lexical_only",
+  "output_dir": "reports/paper/lexical_only",
+  "policy_parameters": {
+    "abstention_enabled": false,
+    "actions": [
+      "top1_resolution",
+      "abstain"
+    ],
+    "exploration": 0.05,
+    "risk_sensitive": false
+  },
+  "reward_parameters": {
+    "alpha": 2.0,
+    "beta": 1.0,
+    "delta": 1.0,
+    "eta": 0.001,
+    "eta_latency": 0.001,
+    "gamma": 4.0,
+    "kappa": 0.5,
+    "lambda": 0.01,
+    "lambda_token": 0.01
+  },
+  "seed": 1701,
+  "thresholds": {
+    "abstain_score": 0.5,
+    "ambiguous_score": 0.64,
+    "match_score": 0.88,
+    "max_false_positive_rate": 0.05,
+    "min_score_margin": 0.1
+  }
+}

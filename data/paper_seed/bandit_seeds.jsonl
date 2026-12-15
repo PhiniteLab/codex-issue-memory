@@ -1,0 +1,10 @@
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":0,"seed_id":"bandit_seed_01"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":1,"seed_id":"bandit_seed_02"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":2,"seed_id":"bandit_seed_03"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":3,"seed_id":"bandit_seed_04"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":4,"seed_id":"bandit_seed_05"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":5,"seed_id":"bandit_seed_06"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":6,"seed_id":"bandit_seed_07"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":7,"seed_id":"bandit_seed_08"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":8,"seed_id":"bandit_seed_09"}
+{"bootstrap_resamples_default":1000,"purpose":"offline_bandit_replay","seed":9,"seed_id":"bandit_seed_10"}

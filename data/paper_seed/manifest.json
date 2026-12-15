@@ -1,0 +1,51 @@
+{
+  "bootstrap_resamples_default": 1000,
+  "counts": {
+    "agent_proxy_cases.jsonl": 12,
+    "bandit_seeds.jsonl": 10,
+    "context_budget_cases.jsonl": 24,
+    "feedback_replay.jsonl": 40,
+    "hard_negatives.jsonl": 32,
+    "memories.jsonl": 16,
+    "memory_variants.jsonl": 32,
+    "paraphrases.jsonl": 96,
+    "queries.jsonl": 24
+  },
+  "feedback_distribution": {
+    "candidate_accepted": 10,
+    "candidate_rejected": 8,
+    "correct_abstain": 2,
+    "false_positive": 5,
+    "fix_verified": 10,
+    "implicit_ignore": 3,
+    "wrong_abstain": 2
+  },
+  "full_targets": {
+    "agent_proxy_cases.jsonl": 100,
+    "bandit_seeds.jsonl": 10,
+    "context_budget_cases.jsonl": 400,
+    "feedback_replay.jsonl": 3000,
+    "hard_negatives.jsonl": 1000,
+    "memories.jsonl": 80,
+    "memory_variants.jsonl": 160,
+    "paraphrases.jsonl": 1600,
+    "queries.jsonl": 400
+  },
+  "generation_rules": [
+    "template_based",
+    "deterministic_rng",
+    "no_network",
+    "no_llm_calls",
+    "stdlib_only"
+  ],
+  "paraphrase_types": [
+    "short_natural_language",
+    "verbose_natural_language",
+    "terminal_output_heavy",
+    "root_cause_free"
+  ],
+  "repo_name": "pythalab-codex-issue-memory",
+  "scale": "smoke",
+  "schema_version": "paper_benchmark_v1",
+  "seed": 0
+}

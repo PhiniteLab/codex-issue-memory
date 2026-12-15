@@ -1,0 +1,44 @@
+{
+  "dataset_dir": "data/paper_seed",
+  "enabled_features": [
+    "bandit",
+    "epsilon_greedy"
+  ],
+  "method_name": "epsilon_greedy",
+  "output_dir": "reports/paper/epsilon_greedy",
+  "policy_parameters": {
+    "abstention_enabled": true,
+    "actions": [
+      "no_memory",
+      "top1_resolution",
+      "top3_summary",
+      "high_precision_retrieval",
+      "high_recall_retrieval",
+      "abstain",
+      "ask_feedback"
+    ],
+    "algorithm": "epsilon_greedy",
+    "epsilon": 0.1,
+    "exploration": 0.05,
+    "risk_sensitive": false
+  },
+  "reward_parameters": {
+    "alpha": 2.0,
+    "beta": 1.0,
+    "delta": 1.0,
+    "eta": 0.001,
+    "eta_latency": 0.001,
+    "gamma": 4.0,
+    "kappa": 0.5,
+    "lambda": 0.01,
+    "lambda_token": 0.01
+  },
+  "seed": 1701,
+  "thresholds": {
+    "abstain_score": 0.5,
+    "ambiguous_score": 0.64,
+    "match_score": 0.82,
+    "max_false_positive_rate": 0.05,
+    "min_score_margin": 0.1
+  }
+}

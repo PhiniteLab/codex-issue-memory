@@ -1,0 +1,71 @@
+{
+  "dataset_dir": "data/paper_seed",
+  "enabled_features": [
+    "bandit",
+    "thompson_sampling",
+    "risk_penalty"
+  ],
+  "method_name": "risk_sensitive_thompson",
+  "output_dir": "reports/paper/risk_sensitive_thompson",
+  "policy_parameters": {
+    "abstention_bias": 0.75,
+    "abstention_enabled": true,
+    "actions": [
+      "no_memory",
+      "top1_resolution",
+      "top3_summary",
+      "high_precision_retrieval",
+      "high_recall_retrieval",
+      "abstain",
+      "ask_feedback"
+    ],
+    "algorithm": "risk_sensitive_thompson",
+    "context_weight": 0.45,
+    "contextual_l2": 0.001,
+    "contextual_learning_rate": 0.04,
+    "contextual_model_weight": 0.15,
+    "contextual_reward_scale": 10.0,
+    "contextual_risk_model_weight": 0.2,
+    "cvar_alpha": 0.1,
+    "entropy_fp_threshold": 0.14,
+    "entropy_margin_threshold": 0.12,
+    "entropy_safety_threshold": 0.75,
+    "exploration": 0.05,
+    "lambda_cost": 0.1,
+    "learned_fp_risk_weight": 0.5,
+    "learned_fp_similarity_threshold": 0.35,
+    "mu": 2.0,
+    "rho": 0.5,
+    "risk_confidence_penalty_weight": 0.04,
+    "risk_sensitive": true,
+    "rl_safety_bypass_enabled": true,
+    "rl_trust_confidence_threshold": 0.45,
+    "rl_trust_margin": 0.02,
+    "rl_trust_min_updates": 2,
+    "rl_trust_risk_threshold": 0.45,
+    "rl_trust_value_threshold": 0.08,
+    "safety_fp_threshold": 0.1,
+    "safety_margin_threshold": 0.03,
+    "safety_risk_weight": 1.25,
+    "theoretical_exploration_weight": 0.03
+  },
+  "reward_parameters": {
+    "alpha": 2.0,
+    "beta": 1.0,
+    "delta": 1.0,
+    "eta": 0.001,
+    "eta_latency": 0.001,
+    "gamma": 6.0,
+    "kappa": 0.5,
+    "lambda": 0.01,
+    "lambda_token": 0.01
+  },
+  "seed": 1701,
+  "thresholds": {
+    "abstain_score": 0.5,
+    "ambiguous_score": 0.64,
+    "match_score": 0.82,
+    "max_false_positive_rate": 0.05,
+    "min_score_margin": 0.1
+  }
+}
