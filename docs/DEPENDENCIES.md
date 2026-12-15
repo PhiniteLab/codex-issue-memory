@@ -49,10 +49,11 @@ For the documented install path, users should have:
 
 ## Optional system dependencies
 
+`install.sh` requires `rsync` to copy the source tree into the install root; it exits 1
+without it. The core server itself does not use it.
+
 These are not strictly required for the core server, but they improve the experience:
 
-- `rsync`
-  - used by `install.sh` when available for cleaner install-root syncs
 - `cron` or `crontab`
   - needed only for scheduled backups
 - `sqlite3`

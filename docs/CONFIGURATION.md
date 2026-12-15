@@ -85,7 +85,7 @@ These variables are read by `install.sh`.
 | `PYTHON_BIN` | Python executable used to create the virtualenv | `python3` | Installer helper |
 | `SKIP_DEP_INSTALL` | Install with `--no-deps` | `0` | Installer helper |
 
-Cron scheduling is opt-in (`--enable-backup`); `SKIP_CRON_INSTALL` is no longer needed.
+Cron scheduling is opt-in (`--enable-backup`).
 `ISSUE_MEMORY_MAX_MCP_INSTANCES` defaults to `0` in the generated `install.env`, matching the registered MCP block.
 
 ### Generated artifacts

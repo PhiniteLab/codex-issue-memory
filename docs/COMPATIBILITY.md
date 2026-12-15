@@ -35,20 +35,14 @@ This project is a good fit for WSL because:
 
 ## WSL and cron
 
-Scheduled backups rely on `crontab`. On WSL, that usually means:
+Scheduled backups are opt-in (`bash install.sh --enable-backup`) and rely on `crontab`. On WSL, that usually means:
 
 - installing cron explicitly
 - optionally enabling `systemd` if your WSL setup needs it for service management
 
 The example [wsl.conf template](../templates/wsl.conf.example) is included for this reason.
 
-If you do not want scheduled backups yet, install with:
-
-```bash
-SKIP_CRON_INSTALL=1 bash install.sh
-```
-
-You can still run manual backups later with:
+A plain `bash install.sh` does not touch the crontab, so there is nothing to skip. You can run manual backups at any time with:
 
 ```bash
 issue-memory-maint backup

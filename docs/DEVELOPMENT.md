@@ -66,7 +66,7 @@ python scripts/e2e_mcp_reuse_harness.py --json
 Top-level responsibilities:
 
 - `pyproject.toml`: package metadata, console entrypoints, and pytest configuration
-- `install.sh`: convenience installer for local Codex-oriented setups
+- `install.sh` and `uninstall.sh`: installer and uninstaller (the installer registers nothing with Codex unless you pass `--register-codex`; tests for the contract are in `tests/test_install_contract.py`)
 - `src/codex_issue_memory/`: runtime package and maintenance CLI
 - `scripts/`: setup and helper scripts
 - `docs/`: public and contributor documentation
@@ -115,8 +115,8 @@ For public-facing documentation and release-readiness updates:
 
 If you changed installation, registration, backup, or path logic:
 
-1. test `bash install.sh` in a temporary directory
-2. inspect the generated `~/.codex/config.toml`-equivalent output in the temp Codex home
+1. test `bash install.sh --dry-run` and then `bash install.sh --register-codex` in a temporary directory (a plain `bash install.sh` registers nothing and leaves `CODEX_HOME` untouched)
+2. inspect the generated `config.toml` and `AGENTS.md` in the temp Codex home
 3. run the installed `scripts/verify_install.sh`
 4. confirm the docs still describe the public live surfaces correctly
 
@@ -125,7 +125,7 @@ If you changed installation, registration, backup, or path logic:
 ```bash
 tmpdir="$(mktemp -d)"
 
-INSTALL_ROOT="$tmpdir/install" DATA_ROOT="$tmpdir/data" STATE_ROOT="$tmpdir/state" CODEX_HOME="$tmpdir/codex-home" SKIP_CRON_INSTALL=1 PYTHON_BIN=python3 bash install.sh
+INSTALL_ROOT="$tmpdir/install" DATA_ROOT="$tmpdir/data" STATE_ROOT="$tmpdir/state" CODEX_HOME="$tmpdir/codex-home" PYTHON_BIN=python3 bash install.sh --register-codex
 
 bash "$tmpdir/install/scripts/verify_install.sh"
 ```
