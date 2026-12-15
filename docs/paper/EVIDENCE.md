@@ -2,6 +2,8 @@
 
 This page states what the results of the paper *Learning When to Remember*
 (arXiv:2604.27283) do and do not show, as far as this repository can check them.
+Where the revised version of the paper differs from the first arXiv version on a
+point below, the page says which version it means.
 Every statement names the file, test or command that backs it. Section 10 lists
 the numbers in a table that `tests/test_evidence_claims.py` re-checks against
 regenerated output, so a value on this page cannot drift from the result files
@@ -156,7 +158,12 @@ the built policies: the test above finds no difference beyond the 11 values.
   on; `risk_sensitive_thompson` has stricter trust settings (`rl_trust_margin`
   0.02 against 0.0, `rl_trust_value_threshold` 0.08 against 0.06) and takes the
   path zero times.
-- Algorithm 1 of the paper applies a `SafetyOverride` step that it does not define; the paper does not state that learned trust can skip that step.
+- In the first arXiv version of the paper, Algorithm 1 applied a `SafetyOverride`
+  step that the text did not define, and the paper did not state that learned trust
+  can skip that step. The revised version defines the predicate and the
+  trusted-injection condition, states that learned contextual evidence can overrule
+  the safety override through that condition, and says that the margin of
+  `full_rscb_mc` over the baseline is this one decision.
 - The server's shadow mode cannot reach it. A shadow controller is built fresh for
   each call and never updated, so no action has the `rl_trust_min_updates` updates
   the path needs; over the 40 replay contexts it chooses the score path 25 times
@@ -214,10 +221,12 @@ is at −9.148: the oracle row is not the maximum of this metric.
   `experiments/run_hot_path_timing.py` over the same stream and writes a dated
   report under `reports/hot_path` with the platform, Python version and an
   optional `--machine-label`. It is a new measurement, labelled as not comparable
-  to the paper's number, and its files are not in the manifest. The paper text
-  says the `full_rscb_mc` latency is lower than that of
-  `risk_sensitive_thompson`. Both rows run the same class on the same code path,
-  and this measurement has not established that ordering.
+  to the paper's number, and its files are not in the manifest. The first arXiv
+  version of the paper said that the `full_rscb_mc` latency is lower than that of
+  `risk_sensitive_thompson`. The revised version drops that statement, reports the
+  recorded latencies as recorded values and does not attribute the difference to the
+  method, because both rows run the same class on the same code path. This
+  measurement has not established the ordering either.
   `tests/test_hot_path_timing.py` pins the report's shape, not any latency value.
 
 ## 9. What the server does not check
@@ -344,9 +353,10 @@ of this page is the value of a row, or of the table in section 2, or is listed i
 | target-verify-smoke | present | Makefile | target[paper-verify-smoke] | make paper-verify-smoke |
 | target-hot-path | present | Makefile | target[paper-hot-path] | make paper-hot-path |
 
-Reported in the paper and not reproducible here: the p95 latency of 331.466 µs
-and the latency comparison between `full_rscb_mc` and `risk_sensitive_thompson`
-(section 8).
+Reported in the paper and not reproducible here: the p95 latency of 331.466 µs,
+and, in the first arXiv version only, the latency comparison between
+`full_rscb_mc` and `risk_sensitive_thompson` (section 8). The revised version
+reports the latencies as recorded values and draws no comparison from them.
 
 ## 11. What is not claimed
 

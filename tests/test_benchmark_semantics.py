@@ -235,15 +235,8 @@ def test_seeds_zero_and_one_give_identical_results_for_eight_methods(
 # --- (d) the trusted-injection bypass ----------------------------------------------------------
 
 
-def bypass_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], scratch: Path) -> dict[str, float]:
-    """Replay facts behind the one-event lead: counts with the flag on, and with it off in a scratch copy."""
-    for method in (FULL, BASELINE):
-        assert build_experiment_policy(method, configs[method], 0).rl_safety_bypass_enabled is True  # type: ignore[attr-defined]
-
-    full = _replay(events, configs, FULL)
-    baseline = _replay(events, configs, BASELINE)
-
-    # Same config, bypass switched off in a scratch copy of the config directory.
+def _replay_bypass_off(events: list[dict[str, Any]], scratch: Path) -> dict[str, Any]:
+    """The ``full_rscb_mc`` replay with the bypass switched off in a scratch copy of the config directory."""
     copied = scratch / "rl"
     shutil.copytree(CONFIG_DIR, copied)
     path = copied / f"{FULL}.json"
@@ -251,7 +244,17 @@ def bypass_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]
     assert payload["policy_parameters"]["rl_safety_bypass_enabled"] is True
     payload["policy_parameters"]["rl_safety_bypass_enabled"] = False
     path.write_text(json.dumps(payload), encoding="utf-8")
-    off = replay_algorithm(FULL, events, load_method_configs(copied)[FULL], seed=0)
+    return replay_algorithm(FULL, events, load_method_configs(copied)[FULL], seed=0)
+
+
+def bypass_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], scratch: Path) -> dict[str, float]:
+    """Replay facts behind the one-event lead: counts with the flag on, and with it off in a scratch copy."""
+    for method in (FULL, BASELINE):
+        assert build_experiment_policy(method, configs[method], 0).rl_safety_bypass_enabled is True  # type: ignore[attr-defined]
+
+    full = _replay(events, configs, FULL)
+    baseline = _replay(events, configs, BASELINE)
+    off = _replay_bypass_off(events, scratch)
 
     return {
         "success_on": full["metrics"]["success_count"],
@@ -276,6 +279,43 @@ def test_bypass_accounts_for_the_whole_one_event_lead(
     assert facts["fp_on"] == facts["fp_baseline"] == 0.0
     assert facts["success_off"] == facts["success_baseline"] == 24.0
     assert facts["fp_off"] == 0.0
+
+
+# The one decision behind the lead: the 40 events are in published order, so index 5 is the sixth.
+LEAD_EVENT_INDEX = 5
+
+
+def _success(episode: dict[str, Any]) -> bool:
+    """The per-event flag that ``compute_episode_metrics`` counts as a success."""
+    return bool(episode["is_accepted"] or episode["is_safe_abstention"])
+
+
+def _decision(episode: dict[str, Any]) -> tuple[str, str]:
+    return episode["selected_action"], episode["decision_reason"]
+
+
+def test_the_lead_is_one_event_and_that_event_is_the_trusted_injection(
+    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], tmp_path: Path
+) -> None:
+    on, baseline = _replay(events, configs, FULL), _replay(events, configs, BASELINE)
+    off = _replay_bypass_off(events, tmp_path)
+
+    def differing(first: dict[str, Any], second: dict[str, Any], key: Any) -> set[int]:
+        return {i for i, (a, b) in enumerate(zip(first["episodes"], second["episodes"], strict=True)) if key(a) != key(b)}
+
+    # Switching the bypass off changes exactly one of the 40 decisions: no later update moves another one.
+    assert differing(on, off, _decision) == {LEAD_EVENT_INDEX}
+    # The success margin over the baseline sits on the same event and on no other.
+    assert differing(on, baseline, _success) == {LEAD_EVENT_INDEX}
+    assert differing(off, baseline, _success) == set()
+
+    lead_on, lead_off, lead_baseline = (run["episodes"][LEAD_EVENT_INDEX] for run in (on, off, baseline))
+    assert _decision(lead_on) == ("high_precision_retrieval", TRUSTED_REASON)
+    assert lead_on["derived_feedback_type"] == "fix_verified"
+    for episode in (lead_off, lead_baseline):
+        assert _decision(episode) == ("abstain", "contextual-safety-abstention")
+        assert episode["derived_feedback_type"] == "wrong_abstain"
+    assert _success(lead_on) and not _success(lead_baseline)
 
 
 def reversed_order_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]]) -> dict[str, float]:
