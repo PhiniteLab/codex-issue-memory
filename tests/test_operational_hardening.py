@@ -7,8 +7,15 @@ import sqlite3
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
+
+try:
+    import tomllib  # type: ignore[import-not-found]  # stdlib from Python 3.11
+except ImportError:  # pragma: no cover - Python 3.10
+    try:
+        import tomli as tomllib  # type: ignore[import-not-found,no-redef]
+    except ImportError:
+        tomllib = None  # type: ignore[assignment]
 
 from codex_issue_memory.backup import BackupManager
 from codex_issue_memory.settings import Settings
@@ -208,6 +215,10 @@ class ReportPathHardeningTests(unittest.TestCase):
 
 
 class RegisterCodexEscapingTests(unittest.TestCase):
+    @unittest.skipIf(
+        tomllib is None,
+        "parsing TOML needs Python 3.11+ (tomllib) or the optional tomli package",
+    )
     def test_register_codex_escapes_toml_basic_strings(self) -> None:
         with tempfile.TemporaryDirectory(prefix="issue-memory-register-") as td:
             base = Path(td)
@@ -250,6 +261,7 @@ class RegisterCodexEscapingTests(unittest.TestCase):
                 json.dumps(str(state_root.resolve() / "calibration_profile.json")),
                 config_text,
             )
+            assert tomllib is not None  # narrowed for the type checker; skipIf covers None
             parsed = tomllib.loads(config_text)
             server = parsed["mcp_servers"]["issue_memory"]
             self.assertEqual(

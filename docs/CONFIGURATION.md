@@ -242,11 +242,15 @@ This is a research module, not a retrieval feature. It is **shadow only**: when 
 each `issue_match` that writes a retrieval event (telemetry enabled) also writes one row to
 `rl_policy_decisions` with `policy_name = 'rscb_mc_shadow'`, linked to that event: the selected
 action, the per-action scores, the risk estimate, and a state holding only numeric context
-features, candidate ids, action keys and the baseline decision status (no query text, file
-paths or memory text). The controller sees the full ranked list, also when the baseline
+features, positional candidate placeholders (`candidate_0`, `candidate_1`, ...; they identify a
+rank position, not a stored pattern), action keys and the baseline decision status (no query
+text, file paths or memory text). The controller sees the full ranked list, also when the baseline
 decision abstains. It never applies its action, never learns from feedback, and the
 `issue_match` response is identical with the flag on or off; a shadow failure is logged and
-dropped. It makes no claim that RSCB-MC retrieves better than the baseline decision policy.
+dropped. Shadow rows record the choice of an untrained controller (its priors only; it never
+updates), so they must not be presented as the paper's replay results. Only an explicit
+`1`, `true`, `yes` or `on` (any case) enables the flag; an unset, empty or any other value
+leaves it off. It makes no claim that RSCB-MC retrieves better than the baseline decision policy.
 Cost: one extra SQLite write per logged match (several milliseconds). Shadow rows are pruned
 with the retrieval telemetry (`ISSUE_MEMORY_TELEMETRY_RETENTION_DAYS`).
 

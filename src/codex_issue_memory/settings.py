@@ -318,12 +318,13 @@ class Settings:
             .strip()
             .lower()
             not in {"0", "false", "no"},
+            # Research flag, off by default: only an explicit truthy value enables it.
             enable_rscb_mc_shadow=os.environ.get(
-                "ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW", "0"
+                "ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW", ""
             )
             .strip()
             .lower()
-            not in {"0", "false", "no"},
+            in {"1", "true", "yes", "on"},
             strategy_overlay_scale=_parse_float_env(
                 "ISSUE_MEMORY_STRATEGY_OVERLAY_SCALE", 0.20
             ),

@@ -258,7 +258,10 @@ LLM-Based Coding Agents* (arXiv:2604.27283, DOI
 [10.48550/arXiv.2604.27283](https://doi.org/10.48550/arXiv.2604.27283)).
 RSCB-MC, the risk-sensitive contextual bandit memory controller of the paper, is
 a research module: it lives in `src/codex_issue_memory/rl/` and is evaluated
-offline only. It is not wired into the MCP server's runtime decisions.
+offline only. It is not wired into the MCP server's runtime decisions. An opt-in
+shadow mode (`ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`, off by default) logs the
+action it would take for each logged match on the live path without applying
+it; see [docs/CONFIGURATION.md](docs/CONFIGURATION.md#experimental-research-module-rscb-mc-shadow-mode).
 
 The benchmark and reporting pipeline is exposed through `make` targets. The
 Python package/import root remains `codex_issue_memory`; these targets only run
@@ -301,9 +304,12 @@ make paper-all-full
 ```
 
 The numbers produced by `make paper-all-smoke` come from the small committed
-seed dataset (`data/paper_seed`) with seeds 0 and 1. They are smoke-scale
-results that check the pipeline end to end, not the full-scale evaluation of the
-paper.
+seed dataset (`data/paper_seed`) with seeds 0 and 1. These smoke-scale results
+are the ones the paper reports: every number in the manuscript is generated from
+`data/paper_seed`, and `make paper-verify-smoke` reproduces them byte for byte.
+`make paper-all-full` is a larger run over `data/paper_benchmark` that the paper
+did not report. Neither run is evidence that RSCB-MC performs better than the
+baseline retrieval policy.
 
 Check that the smoke results reproduce byte for byte:
 

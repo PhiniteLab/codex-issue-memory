@@ -16,6 +16,7 @@ from unittest import mock
 from codex_issue_memory.app import IssueMemoryApp
 from codex_issue_memory.normalization import build_query_profile
 from codex_issue_memory.rl.controller import RiskSensitiveMemoryController
+from codex_issue_memory.settings import Settings
 from codex_issue_memory.storage import IssueMemoryStore
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -54,8 +55,11 @@ class RscbMcShadowModeTests(unittest.TestCase):
             else:
                 os.environ[key] = value
 
-    def _make_app(self, *, shadow: bool, telemetry: bool = True) -> IssueMemoryApp:
-        """Build a fresh app in its own directory, seeded with one known resolution."""
+    def _make_app(self, *, shadow: bool | None, telemetry: bool = True) -> IssueMemoryApp:
+        """Build a fresh app in its own directory, seeded with one known resolution.
+
+        ``shadow=None`` leaves the flag variable unset, so the runtime default applies.
+        """
         self._app_count += 1
         base = Path(self.temp_dir.name) / f"app{self._app_count}"
         os.environ["ISSUE_MEMORY_HOME"] = str(base / "share")
@@ -64,7 +68,10 @@ class RscbMcShadowModeTests(unittest.TestCase):
         os.environ["ISSUE_MEMORY_BACKUP_DIR"] = str(base / "share" / "backups")
         os.environ["ISSUE_MEMORY_LOG_DIR"] = str(base / "state" / "log")
         os.environ["ISSUE_MEMORY_TELEMETRY_ENABLED"] = "1" if telemetry else "0"
-        os.environ["ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW"] = "1" if shadow else "0"
+        if shadow is None:
+            os.environ.pop("ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW", None)
+        else:
+            os.environ["ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW"] = "1" if shadow else "0"
         app = IssueMemoryApp()
         app.issue_record_resolution(
             title="Relative sqlite path breaks outside repo root",
@@ -114,6 +121,40 @@ class RscbMcShadowModeTests(unittest.TestCase):
         self._match(app)
         self._abstain(app)
         self.assertEqual(self._shadow_rows(app), [])
+
+    # (1b) the flag is unset -> off by default, no row
+    def test_flag_unset_is_off_and_writes_no_policy_decision(self) -> None:
+        app = self._make_app(shadow=None)
+        self.assertNotIn("ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW", os.environ)
+        self.assertFalse(Settings.from_env().enable_rscb_mc_shadow)
+        self.assertFalse(app.store.settings.enable_rscb_mc_shadow)
+        self._match(app)
+        self.assertEqual(self._shadow_rows(app), [])
+
+    # (1c) only an explicit truthy value enables the shadow
+    def test_flag_spellings_enable_only_on_explicit_truthy_value(self) -> None:
+        self._make_app(shadow=None)  # gives Settings.from_env() its scratch directories
+        cases = {
+            "1": True,
+            "true": True,
+            "yes": True,
+            "on": True,
+            " TRUE ": True,
+            "On": True,
+            "": False,
+            " ": False,
+            "0": False,
+            "false": False,
+            "no": False,
+            "off": False,
+            "disabled": False,
+            "none": False,
+            "garbage": False,
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                os.environ["ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW"] = raw
+                self.assertIs(Settings.from_env().enable_rscb_mc_shadow, expected)
 
     # (2) flag on -> exactly one row per logged match, linked to the event
     def test_flag_on_writes_one_linked_row_per_logged_match(self) -> None:
