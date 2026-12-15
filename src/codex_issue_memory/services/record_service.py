@@ -10,13 +10,18 @@ from ..normalization import (
     infer_strategy_hints,
     parse_tag_string,
 )
-from ..storage import IssueMemoryStore
+from ..storage import IssueMemoryStore, evidence_label, evidence_level
 from ..security import sanitize_json_text, sanitize_text
 from .consolidation_service import ConsolidationService
 
 
 class RecordResolutionService:
-    """Write verified fixes into the pattern/variant/episode memory model."""
+    """Write caller-reported fixes into the pattern/variant/episode memory model.
+
+    The stored ``outcome`` is ``"verified"`` for every recorded fix: it is what the
+    caller stated, not a check the server ran. The response carries an
+    ``evidence`` label derived from the stored verification fields.
+    """
 
     def __init__(self, store: IssueMemoryStore, matcher: IssueMatcher) -> None:
         self.store = store
@@ -286,6 +291,9 @@ class RecordResolutionService:
             self.dense_index.refresh_pattern(int(result["pattern_id"]))
             self.dense_index.refresh_variant(int(result["variant_id"]))
 
+        result["evidence"] = evidence_label(
+            evidence_level(verification_command.strip(), sanitized_verification_output)
+        )
         result["match_strategy"] = plan.match_strategy
         result["variant_strategy"] = plan.variant_strategy
         result["consolidation"] = {

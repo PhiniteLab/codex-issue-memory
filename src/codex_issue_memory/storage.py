@@ -61,6 +61,48 @@ def parse_iso_datetime(value: str) -> datetime | None:
     return parsed.astimezone(timezone.utc)
 
 
+# Evidence label: what the caller REPORTED about a fix, derived at read time from
+# the stored episode columns verification_command and verification_output (as
+# stored, i.e. after redaction). The server never runs a check, so
+# server_checked is always False. Ordered weakest to strongest; a variant takes
+# the strongest level among its episodes.
+EVIDENCE_LEVELS = (
+    "none",
+    "command_reported",
+    "output_reported",
+    "command_and_output_reported",
+)
+_EVIDENCE_BLANK = " \t\n\r\f\v"
+_SQL_HAS_COMMAND = (
+    "TRIM(COALESCE(verification_command, ''), ' ' || char(9, 10, 11, 12, 13)) <> ''"
+)
+_SQL_HAS_OUTPUT = (
+    "TRIM(COALESCE(verification_output, ''), ' ' || char(9, 10, 11, 12, 13)) <> ''"
+)
+# Same rule as evidence_level(), as an index into EVIDENCE_LEVELS.
+_SQL_EVIDENCE_RANK = (
+    f"CASE WHEN {_SQL_HAS_COMMAND} AND {_SQL_HAS_OUTPUT} THEN 3 "
+    f"WHEN {_SQL_HAS_OUTPUT} THEN 2 WHEN {_SQL_HAS_COMMAND} THEN 1 ELSE 0 END"
+)
+
+
+def evidence_level(verification_command: Any, verification_output: Any) -> str:
+    """Return the evidence level for one episode's stored verification fields."""
+    has_command = bool(str(verification_command or "").strip(_EVIDENCE_BLANK))
+    has_output = bool(str(verification_output or "").strip(_EVIDENCE_BLANK))
+    if has_command and has_output:
+        return "command_and_output_reported"
+    if has_output:
+        return "output_reported"
+    if has_command:
+        return "command_reported"
+    return "none"
+
+
+def evidence_label(level: str) -> dict[str, Any]:
+    return {"level": level, "server_checked": False}
+
+
 @dataclass(slots=True)
 class PatternBundle:
     pattern: dict[str, Any]
@@ -1261,12 +1303,66 @@ class IssueMemoryStore:
                     (pattern_id, episodes_limit),
                 ).fetchall()
                 episodes = [self._decode_episode_row(row) for row in rows]
+                for episode in episodes:
+                    episode["evidence"] = evidence_label(
+                        evidence_level(
+                            episode.get("verification_command"),
+                            episode.get("verification_output"),
+                        )
+                    )
             return PatternBundle(
                 pattern=dict(pattern),
                 examples=examples,
                 variants=variants,
                 episodes=episodes,
             )
+
+    def evidence_labels(
+        self, keys: list[tuple[int, int | None]]
+    ) -> list[dict[str, Any]]:
+        """Evidence label per (pattern_id, variant_id) key, in input order.
+
+        A key with a variant takes the strongest level among that variant's
+        episodes; a key without one takes the strongest among the pattern's
+        episodes; no episodes gives "none". One SQL query for all keys.
+        """
+        if not keys:
+            return []
+        variant_ids = sorted({v for _p, v in keys if v is not None})
+        pattern_ids = sorted({p for p, v in keys if v is None})
+        clauses: list[str] = []
+        if variant_ids:
+            clauses.append(f"variant_id IN ({','.join('?' * len(variant_ids))})")
+        if pattern_ids:
+            clauses.append(f"pattern_id IN ({','.join('?' * len(pattern_ids))})")
+        with self.managed_connection() as conn:
+            rows = conn.execute(
+                f"""
+                SELECT pattern_id, variant_id, MAX({_SQL_EVIDENCE_RANK}) AS rank
+                FROM issue_episodes
+                WHERE {" OR ".join(clauses)}
+                GROUP BY pattern_id, variant_id
+                """,
+                [*variant_ids, *pattern_ids],
+            ).fetchall()
+        by_variant: dict[int, int] = {}
+        by_pattern: dict[int, int] = {}
+        for row in rows:
+            rank = int(row["rank"])
+            if row["variant_id"] is not None:
+                vid = int(row["variant_id"])
+                by_variant[vid] = max(by_variant.get(vid, 0), rank)
+            if row["pattern_id"] is not None:
+                pid = int(row["pattern_id"])
+                by_pattern[pid] = max(by_pattern.get(pid, 0), rank)
+        return [
+            evidence_label(
+                EVIDENCE_LEVELS[
+                    by_variant.get(v, 0) if v is not None else by_pattern.get(p, 0)
+                ]
+            )
+            for p, v in keys
+        ]
 
     def _decode_review_row(self, row: sqlite3.Row | dict[str, Any]) -> dict[str, Any]:
         data = dict(row)

@@ -93,11 +93,13 @@ class IssueMemoryApp:
             )
         else:
             next_action = "No reliable memory hit. Use issue_guardrails for preventive hints, continue fresh debugging, then record only a verified reusable fix."
+        compact_matches = [match.to_compact_dict() for match in matches]
+        self._attach_evidence(compact_matches)
         result: dict[str, Any] = {
             "query_profile": profile.to_dict(),
             "decision": decision.to_dict(),
             "retrieval_event_id": event_meta.get("event_id"),
-            "matches": [match.to_compact_dict() for match in matches],
+            "matches": compact_matches,
             "reasoning": self._build_reasoning(event_meta.get("_ranked", [])),
             "next_action": next_action,
         }
@@ -419,4 +421,18 @@ class IssueMemoryApp:
             }
             for row in rows
         ]
+        self._attach_evidence(compact)
         return {"retrieval_event_id": event_meta.get("event_id"), "patterns": compact}
+
+    def _attach_evidence(self, items: list[dict[str, Any]]) -> None:
+        """Add the caller-reported evidence label to each returned candidate.
+
+        ``server_checked`` is always false: the server never runs a check.
+        """
+        if not items:
+            return
+        labels = self.store.evidence_labels(
+            [(int(item["pattern_id"]), item.get("variant_id")) for item in items]
+        )
+        for item, label in zip(items, labels):
+            item["evidence"] = label
