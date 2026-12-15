@@ -477,6 +477,8 @@ def test_json_identifiers_are_kept_and_opaque_values_are_not() -> None:
         "CONDA_DEFAULT_ENV": "research_environment_2024",
         "GIT_COMMIT": "385d202abcdef0123456789abcdef0123456789a",
         "QUEUE": "task-runner-queue-processor-worker",
+        # A 20-letter English word is a readable word (word bound 22 letters).
+        "FEATURE_FLAG": "internationalization_enabled",
     }
     assert json.loads(sanitize_json_text(json.dumps(kept))) == kept
     opaque = {

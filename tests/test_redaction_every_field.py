@@ -42,6 +42,14 @@ FORMATS: dict[str, str] = {
     "pem_truncated": "-----BEGIN OPENSSH PRIVATE KEY-----\n{c}",
     "pgp": "-----BEGIN PGP PRIVATE KEY BLOCK-----\n{c}\n-----END PGP PRIVATE KEY BLOCK-----",
     "vendor": "ghp_{c}",
+    # Forms that once leaked: vendor-token URL user, auth scheme after a name, ``:=``, YAML block.
+    "url_key_user": "s3n://AKIAZZZZZZZZZZZZZZZZ:{c}@my-bucket/x.csv",
+    "url_vendor_user": "https://ghp_ZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZZ:{c}@github.com/o/r.git",
+    "auth_equals": "{{Authorization=Bearer {c}}}",
+    "name_bearer": "ACCESS_TOKEN: Bearer {c}",
+    "name_basic": "api_token=Basic {c}",
+    "walrus": 'dbPassword := "{c}"',
+    "yaml_block": "db:\n  db_password: |\n    {c}\n  user: app",
 }
 
 # Parameters validated against a fixed vocabulary: a seeded value is rejected

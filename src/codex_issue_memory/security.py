@@ -49,14 +49,19 @@ _PRIVATE_KEY_RE = re.compile(
     r"(?:-----END [A-Z0-9 ]*PRIVATE KEY[A-Z ]*-----|\Z)",
     re.IGNORECASE | re.DOTALL,
 )
-# ``name`` followed by ``=`` or ``:`` (not ``==``, ``=>`` or ``::``); the name
-# may be quoted (``"password":``, ``'api_key':``, ``\"token\":``).
-# ``_name_policy`` decides whether the name holds a secret.
+# ``name`` followed by ``=``, ``:``, ``:=``, ``?=`` or ``+=`` (not ``==``, ``=>``
+# or ``::``); the name may be quoted (``"password":``, ``'api_key':``,
+# ``\"token\":``). ``_name_policy`` decides whether the name holds a secret.
 _ASSIGNMENT_RE = re.compile(
     r"(?<![A-Za-z0-9_])(?P<quote>\\?[\"']?)(?P<name>[A-Za-z][A-Za-z0-9_\-]*)(?P=quote)"
-    r"(?P<sep>\s*(?::(?!:)|=(?![=>]))\s*)"
+    r"(?P<sep>\s*(?::=|[?+]=|:(?![:=])|=(?![=>]))\s*)"
 )
 _UNQUOTED_VALUE_RE = re.compile(r"[^\s\"']*")
+# The word after an auth scheme word (``Bearer <credential>``) on the same line.
+_NEXT_WORD_RE = re.compile(r"[ \t]+([^\s\"']+)")
+# A YAML block scalar indicator (``|``, ``>``, ``|-``, ``>+``, ``|2``): the value
+# is on the more-indented lines that follow.
+_BLOCK_INDICATOR_RE = re.compile(r"[|>](?:[1-9][+-]?|[+-][1-9]?)?")
 # The last word of a name (split on ``_``/``-``, upper-cased) that makes the
 # value a secret. ``PWD`` counts only after a prefix (``MYSQL_PWD``): a bare
 # ``PWD`` is the shell's working directory.
@@ -117,14 +122,21 @@ _URL_RE = re.compile(
 # A user name with no password (``ssh://git@host``) that is not a token.
 _PLAIN_USER_RE = re.compile(r"[a-z][a-z0-9._\-]{0,19}")
 # A readable identifier in a JSON value: lowercase words of letters only or
-# digits only, joined by ``_``, ``-`` or ``.`` (``research_environment_2024``).
-# Each word is word-sized (at most 16 letters, digit runs at most 8), so a
-# random lowercase token with separators (``abcdefghijklmnopqrstuvwx.qwert``)
-# is not mistaken for one.
-_IDENTIFIER_VALUE_RE = re.compile(r"[a-z]{1,16}(?:[_\-.](?:[a-z]{1,16}|[0-9]{1,8}))+")
-_HEX_VALUE_RE = re.compile(r"[0-9a-f]{7,64}")
-# Name words of a JSON key whose hex value is a revision, not a secret.
-_REVISION_WORDS = frozenset({"COMMIT", "SHA", "REV", "REVISION"})
+# digits only, joined by ``_``, ``-`` or ``.`` (``research_environment_2024``,
+# ``internationalization_enabled``). Each word is word-sized (at most 22
+# letters, digit runs at most 8), so a random lowercase token with ``_`` or
+# ``-`` separators (``abcdefghijklmnopqrstuvwx-qwert``) is not mistaken for one
+# and is redacted. A value with a ``.``, ``/``, ``+`` or ``=`` in it is never
+# opaque (``_looks_secret_value``), so ``abcdefghijklmnopqrstuvwx.qwert`` is
+# kept: a known gap, listed in docs/THREAT_MODEL.md.
+_IDENTIFIER_VALUE_RE = re.compile(r"[a-z]{1,22}(?:[_\-.](?:[a-z]{1,22}|[0-9]{1,8}))+")
+_HEX_VALUE_RE = re.compile(r"[0-9a-fA-F]{7,64}")
+# A name word of a JSON key whose hex value is a revision, not a secret
+# (``GIT_COMMIT``, ``CI_COMMIT_SHA``, ``GIT_SHA1``, ``sha256``).
+_REVISION_WORD_RE = re.compile(r"COMMIT|SHA[0-9]*|REV|REVISION")
+# An environment variable name (``TF_FORCE_GPU_ALLOW_GROWTH``): a JSON key of
+# this shape is a name, not a secret, whatever its length.
+_ENV_NAME_RE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
 
 
 def _name_words(name: str) -> list[str]:
@@ -197,16 +209,48 @@ def _authorization_end(text: str, start: int, colon: bool) -> int | None:
     first = _UNQUOTED_VALUE_RE.match(text, start)
     assert first is not None
     word = first.group(0)
-    rest = re.match(r"[ \t]+([^\s\"']+)", text[first.end() :])
-    if colon and rest and _SCHEME_WORD_RE.fullmatch(word):
+    rest = _NEXT_WORD_RE.match(text, first.end())
+    # After ``:`` any non-prose word may be a scheme; after ``=`` (``{Authorization=Bearer X}``,
+    # ``HTTP_AUTHORIZATION=Basic X``) only a known scheme word is.
+    if rest and _SCHEME_WORD_RE.fullmatch(word):
         if word.lower() == "digest":  # Digest parameters follow, separated by commas
             line_end = text.find("\n", start)
             return len(text) if line_end == -1 else line_end
-        if word.lower() in _AUTH_SCHEMES or word.lower() not in _PROSE_WORDS:
-            return first.end() + rest.end()
+        if word.lower() in _AUTH_SCHEMES or (colon and word.lower() not in _PROSE_WORDS):
+            return rest.end()
     if _keep_value("authorization", "authorization", word, prose=colon):
         return None
     return first.end()
+
+
+def _block_scalar_end(text: str, indicator_end: int) -> int | None:
+    """End of the more-indented lines after a YAML block indicator, or None if there are none.
+
+    ``db_password: |`` followed by lines indented deeper than the key's line: those
+    lines are the value. The indicator must end its line (a ``#`` comment may follow).
+    """
+    line_end = text.find("\n", indicator_end)
+    if line_end == -1:
+        return None
+    rest = text[indicator_end:line_end].strip()
+    if rest and not rest.startswith("#"):
+        return None
+    line_start = text.rfind("\n", 0, indicator_end) + 1
+    key_line = text[line_start:indicator_end]
+    indent = len(key_line) - len(key_line.lstrip(" \t"))
+    end = None
+    position = line_end
+    while position < len(text):
+        next_newline = text.find("\n", position + 1)
+        if next_newline == -1:
+            next_newline = len(text)
+        line = text[position + 1 : next_newline].rstrip("\r")
+        if line.strip():
+            if len(line) - len(line.lstrip(" \t")) <= indent:
+                break
+            end = position + 1 + len(line)
+        position = next_newline
+    return end
 
 
 def _redact_assignments(text: str) -> str:
@@ -220,7 +264,7 @@ def _redact_assignments(text: str) -> str:
         if policy is None:
             continue
         start = match.end()
-        colon = ":" in match.group("sep")
+        colon = match.group("sep").strip() == ":"
         quoted = _quoted_value_span(text, start)
         if quoted is not None:
             inner_start, inner_end, end = quoted
@@ -238,8 +282,25 @@ def _redact_assignments(text: str) -> str:
             assert value_match is not None
             value, end = value_match.group(0), value_match.end()
             prose = colon and not match.group("quote")
-            if _keep_value(policy, match.group("name"), value, prose=prose):
-                continue
+            block_end = (
+                _block_scalar_end(text, end) if _BLOCK_INDICATOR_RE.fullmatch(value) else None
+            )
+            if block_end is not None:
+                # ``db_password: |`` and its more-indented lines: always redacted,
+                # so the scan of those lines is never repeated (linear time).
+                end = block_end
+            else:
+                if value.lower() in _AUTH_SCHEMES:
+                    # ``api_token=Basic X``, ``ACCESS_TOKEN: Bearer X``: the scheme
+                    # word and the credential after it go together.
+                    credential = _NEXT_WORD_RE.match(text, end)
+                    name = match.group("name")
+                    if credential and not _keep_value(
+                        policy, name, credential.group(1), prose=prose
+                    ):
+                        value, end, prose = text[start : credential.end()], credential.end(), False
+                if _keep_value(policy, match.group("name"), value, prose=prose):
+                    continue
             replacement = "[REDACTED]"
         parts.append(text[position:start])
         parts.append(replacement)
@@ -269,7 +330,8 @@ def _redact_url_userinfo(match: re.Match[str]) -> str:
     The userinfo runs to the LAST ``@`` of the URL, so a raw ``@`` or ``/`` in a
     password is covered. Kept: a user part containing ``/``, ``?`` or ``#`` (an
     ``@`` in a path or query), a ``host:port/...`` form, and a plain user name
-    with no password (``ssh://git@host``).
+    with no password (``ssh://git@host``). A user part that is a vendor token is
+    already ``[REDACTED]`` here; its password is still redacted.
     """
     scheme, rest = match.group(1), match.group(2)
     at = rest.rfind("@")
@@ -277,7 +339,7 @@ def _redact_url_userinfo(match: re.Match[str]) -> str:
         return match.group(0)
     userinfo, host = rest[:at], rest[at + 1 :]
     user, colon, password = userinfo.partition(":")
-    if any(char in user for char in "/?#") or user == "[REDACTED]":
+    if any(char in user for char in "/?#"):
         return match.group(0)
     if colon:
         if not password or password == "[REDACTED]" or re.match(r"\d+/", password):
@@ -322,8 +384,8 @@ def _looks_secret_value(value: str, key: str = "") -> bool:
         return True
     if _IDENTIFIER_VALUE_RE.fullmatch(candidate):
         return False
-    if _HEX_VALUE_RE.fullmatch(candidate) and _REVISION_WORDS.intersection(
-        _name_words(key)
+    if _HEX_VALUE_RE.fullmatch(candidate) and any(
+        _REVISION_WORD_RE.fullmatch(word) for word in _name_words(key)
     ):
         return False
     if len(candidate) >= 24 and re.fullmatch(r"[A-Za-z0-9_\-]{24,}", candidate):
@@ -338,12 +400,35 @@ def _redact_text(text: str) -> str:
     return redacted
 
 
+def _key_carries_secret(key: str) -> bool:
+    """True for a JSON key that is a secret itself (a token, ``name=secret``, a URL password)."""
+    if _redact_text(key) != key:
+        return True
+    return not _ENV_NAME_RE.fullmatch(key) and _looks_secret_value(key)
+
+
 def _redact_value(value: Any, key: str = "") -> Any:
     if isinstance(value, dict):
-        return {
-            str(subkey): _redact_by_key(str(subkey), subvalue)
-            for subkey, subvalue in value.items()
-        }
+        # A key that carries a secret is replaced by ``[REDACTED]``; its value is
+        # still judged by the original key. Colliding replacements are numbered
+        # (``[REDACTED_2]``, ...) in the order of their values, so the result does
+        # not depend on the input order.
+        result: dict[str, Any] = {}
+        hidden: list[Any] = []
+        for subkey, subvalue in value.items():
+            new_value = _redact_by_key(str(subkey), subvalue)
+            if _key_carries_secret(str(subkey)):
+                hidden.append(new_value)
+            else:
+                result[str(subkey)] = new_value
+        hidden.sort(key=lambda item: json.dumps(item, sort_keys=True, ensure_ascii=False))
+        for item in hidden:
+            name, number = "[REDACTED]", 1
+            while name in result:
+                number += 1
+                name = f"[REDACTED_{number}]"
+            result[name] = item
+        return result
     if isinstance(value, list):
         return [_redact_value(item, key) for item in value]
     if isinstance(value, str):

@@ -72,13 +72,14 @@ sessions.
     `PRIVATE KEY BLOCK`) up to the END line, or to the end of the text when the
     END line is missing.
   - **URL userinfo:** in `scheme://user:password@host` the password, up to the
-    last `@` of the URL, so a raw `@` or `/` in it is covered; in
+    last `@` of the URL, so a raw `@` or `/` in it is covered, also when the
+    user part is itself a vendor token (`s3n://AKIA…:password@bucket`); in
     `scheme://token@host` the token. Kept: a plain user name with no password
     (lowercase, at most 20 characters and 3 digits, as in `ssh://git@host`), an
     `@` after a `/`, `?` or `#` in the user part (a path or query, as in
     `https://registry.npmjs.org/@scope/pkg`), and `host:port/...@...`.
-  - **Secret-named keys** followed by `=` or `:` (not `==`, `=>` or `::`), in any
-    case, with the name bare or quoted (`DB_PASSWORD=`, `db_password:`,
+  - **Secret-named keys** followed by `=`, `:`, `:=`, `?=` or `+=` (not `==`,
+    `=>` or `::`), in any case, with the name bare or quoted (`DB_PASSWORD=`, `db_password:`,
     `"password":`, `'api_key':`, `\"token\":`). A name is secret when its last
     `_`/`-` word is SECRET, TOKEN, PASSWORD, PASSWD, CREDENTIAL(S) or AUTHORIZATION,
     or PWD after a prefix (`MYSQL_PWD`; a bare `PWD` is the working directory), or
@@ -90,8 +91,16 @@ sessions.
     `token` (not `TOKEN`) needs a value of 12 or more characters with a digit.
     The whole value is redacted: a quoted value up to its closing quote (to the
     end of the line if there is none), an unquoted value up to whitespace or a
-    quote, so a `,` or `;` inside it does not stop it. An `Authorization` value
-    loses its scheme and credential together (`Authorization: [REDACTED]`); a
+    quote, so a `,` or `;` inside it does not stop it. An unquoted value that is
+    an auth scheme word (`Bearer`, `Basic`, `token`, ...; see `_AUTH_SCHEMES`) is
+    redacted with the credential after it on the same line (`api_token=Basic X`,
+    `ACCESS_TOKEN: Bearer X`). A YAML block scalar indicator (`|`, `>`, `|-`,
+    `>-`, ...) at the end of the line is redacted with the more-indented lines
+    that follow it (`db_password: |` and its indented lines), whatever they
+    hold: the bare-`token` and `*_KEY` allowlist exceptions do not apply to a
+    block. An `Authorization`
+    value loses its scheme and credential together (`Authorization: [REDACTED]`,
+    also after `=`: `{Authorization=Bearer X}`, `HTTP_AUTHORIZATION=Basic X`); a
     `Digest` value is redacted to the end of the line.
   - **`Bearer <credential>`** anywhere.
 - **Not treated as a secret (left unchanged).** A value that is a SQL or format
@@ -108,9 +117,21 @@ sessions.
   `credential`, `private_key` as a word of the key), when free-text redaction
   changes it, or when the whole value is a vendor token or 24 or more
   `[A-Za-z0-9_-]` characters. Kept: a readable identifier (lowercase words of
-  letters or of digits joined by `_`, `-` or `.`, such as
-  `research_environment_2024`) and a hex revision of 7 to 64 characters under a
-  key with a COMMIT, SHA, REV or REVISION word (`GIT_COMMIT`).
+  at most 22 letters or runs of at most 8 digits, joined by `_`, `-` or `.`,
+  such as `research_environment_2024` or `internationalization_enabled`) and a
+  hex revision of 7 to 64 characters, in either case, under a key with a
+  COMMIT, SHA (or SHA followed by digits: `SHA1`, `sha256`), REV or REVISION
+  word (`GIT_COMMIT`, `GIT_SHA1`). A **key** that is itself a secret is
+  replaced by `[REDACTED]` (`[REDACTED_2]`, `[REDACTED_3]`, ... when several
+  collide, numbered in the order of their values so the input order does not
+  matter): a key that free-text redaction would change (a vendor token,
+  `DB_PASSWORD=X`, a URL password), or a key that the whole-value rule above
+  would redact (a vendor token, or 24 or more `[A-Za-z0-9_-]` characters that
+  are not a readable identifier) and that is not an environment variable name
+  in `UPPER_SNAKE_CASE` (`TF_FORCE_GPU_ALLOW_GROWTH` is kept). The value under such a key is
+  still judged by the original key. The stored `env_json`, the env
+  fingerprint (its label included) and the variant key are built from the
+  redacted JSON, so a secret key reaches none of them.
 - **Where it runs.** On every caller-supplied string argument of every MCP
   tool, in `app.py` (and again in `RecordService.record` and
   `PreferenceService.set_rule` for callers that use the services directly),
@@ -133,12 +154,15 @@ sessions.
   `test_json_identifiers_are_kept_and_opaque_values_are_not`,
   `test_secrets_are_redacted_in_every_stored_field_and_logged_query`;
   `tests/test_redaction_every_field.py` seeds every caller-supplied string of
-  every MCP tool with each of 18 secret formats and reads every cell of every
+  every MCP tool with each of 25 secret formats and reads every cell of every
   table (FTS tables included) and the raw bytes of every file under the store
   root, and also pins that a non-secret `env_json` keeps its fingerprint, that
   the vocabulary arguments reject a seeded value and that a lookup by a
   secret-bearing `repo_name` still finds the redacted stored rule;
-  `tests/test_ops.py` (`env_json`, verification output, notes).
+  `tests/test_redaction_formats.py` (a vendor-token URL user, a scheme word
+  after a secret name, `:=`/`?=`/`+=`, YAML block scalars, secret JSON keys in
+  the stored `env_json`, env fingerprint and variant key, and the JSON values
+  that are kept); `tests/test_ops.py` (`env_json`, verification output, notes).
 - **Residual.**
   - Rows written before this redaction existed, or before a format was added,
     are not rewritten. No maintenance command rewrites stored rows. To find
@@ -152,10 +176,47 @@ sessions.
     name not covered above (`MYSQL_PASS=`, `pass=`, `api_secret_value=`); a flag form with no `=` (`--password X`, `curl -u user:pass`);
     a cookie (`Cookie:`, `Set-Cookie:`); a password whose first characters are
     digits followed by `/` in a URL (read as a port); a plain lowercase user name
-    used as a token in a URL; a lowercase value made only of letter words joined
-    by `_`, `-` or `.` in JSON.
+    used as a token in a URL.
+  - Not detected, by name or separator shape: a plural name (`SECRETS=`,
+    `API_TOKENS=`, `PASSWORDS=`, `{"secrets": {...}}`, `{"api_tokens": [...]}`;
+    the word list has CREDENTIALS but not SECRETS, TOKENS or PASSWORDS); `=>`
+    after a name (`'password' => 'X'`); a bare `Pwd=`; a dotted JSON key
+    (`{"password.value": "X"}`); a doubly escaped JSON key
+    (`{\\\"password\\\": ...}`); a quoted credential after `Bearer`
+    (`Bearer "X"`); a credential on the line after `Authorization: Bearer`.
+  - Not detected, with invisible or look-alike characters: a zero-width
+    character (U+200B) inside a secret name, between the name and its
+    separator, or inside a vendor token; a full-width separator (`＝`); a letter
+    or digit glued in front of a vendor token (`xghp_...`).
+  - Not detected in a JSON value under a neutral key: a value with `.`, `/`,
+    `+` or `=` in it is never opaque, so these are kept: `ya29.` OAuth tokens,
+    AWS-secret-shaped base64 with `/`, base64 with `+` or `=`, a two-part
+    JWT-like value, the dotted twin of a redacted token
+    (`tkn.123456789012.zxcvbnmasdfghjklqw`, while `tkn-123456789012-...` is
+    redacted), and `abcdefghijklmnopqrstuvwx.qwert` (the same value with `-` is
+    redacted). A lowercase value of letter words (at most 22 letters each) or
+    digit runs (at most 8) joined by `_`, `-` or `.` is kept as a readable
+    identifier at any length, even when it is a token.
   - Over-redaction is possible: an unquoted value runs to the next whitespace,
-    and an unknown word after `Authorization:` is redacted with the word after it.
+    and an unknown word after `Authorization:` is redacted with the word after it;
+    a YAML block after a secret name is redacted down to its last more-indented
+    line. A value after a secret name is redacted even when it is a name or a
+    reference rather than a secret: Hugging Face special-token settings
+    (`tokenizer.pad_token = tokenizer.eos_token`, `{'pad_token': '[PAD]'}`,
+    `unk_token=<unk>`), code that reads a secret
+    (`api_key = os.getenv('OPENAI_API_KEY')`, `password = getpass.getpass()`)
+    and template references (`${{ secrets.GITHUB_TOKEN }}`, `${DB_PASSWORD}`,
+    `$DB_PASSWORD`, `$(cat ~/.hf_token)`). In JSON, a UUID under any key is
+    redacted (`{"RUN_ID": "123e4567-e89b-12d3-a456-426614174000"}`; the same UUID
+    in free text is kept), and so is any other value of 24 or more
+    `[A-Za-z0-9_-]` characters that is not a lowercase identifier, such as a
+    CamelCase name (`CosineAnnealingWarmRestarts`, `TrainResNet50Baseline_v2`)
+    or a capitalised identifier (`Research_Environment_2024`). UUIDs are not
+    exempted because many API keys are UUIDs. A JSON key of that shape that is
+    not an `UPPER_SNAKE_CASE` name (a long camelCase key, a commit hash used as
+    a key) is replaced by `[REDACTED]`. On a corpus of 63 lines of ordinary
+    error output and code and 24 environment values (no secret in any of them),
+    12 lines and 4 values are changed, each by one of these rules.
   - `ISSUE_MEMORY_ENABLE_REDACTION=0` turns redaction off.
   - The arguments are held unredacted in process memory until the tool
     redacts them at entry. Code that builds a query profile itself and calls
