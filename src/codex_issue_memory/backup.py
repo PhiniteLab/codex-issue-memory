@@ -10,6 +10,8 @@ import os
 import re
 import shutil
 import sqlite3
+import subprocess
+import sys
 from typing import Any
 
 from .migrations import inspect_schema, migration_lock
@@ -19,6 +21,29 @@ from .settings import Settings
 # The names ``create_backup`` writes (older releases wrote no microseconds);
 # ``_prune`` never deletes a file not named so.
 _BACKUP_NAME = re.compile(r"issue_memory_(\d{8})_(\d{6})(?:_(\d{6}))?\.sqlite3")
+
+# Run by ``source_fingerprint`` in a child process with argv = database, -wal.
+# Prints SHA-256 over the hex SHA-256 of the database file, followed by "|" and
+# that of the -wal file when it exists: the value earlier releases recorded in
+# their pre-migration manifests.
+_FINGERPRINT_CODE = """
+import hashlib, os, sys
+
+def file_sha256(path):
+    hasher = hashlib.sha256()
+    with open(path, "rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+db_path, wal_path = sys.argv[1:3]
+parts = [file_sha256(db_path)]
+if os.path.exists(wal_path):
+    parts.append(file_sha256(wal_path))
+print(hashlib.sha256("|".join(parts).encode("ascii")).hexdigest())
+"""
+# Bounds a hung read (a stalled network filesystem); a local hash takes seconds.
+_FINGERPRINT_TIMEOUT_S = 600.0
 
 
 def _stamp_key(path: Path) -> tuple[str, str, str]:
@@ -113,13 +138,45 @@ class BackupManager:
         return manifest
 
     def source_fingerprint(self) -> str:
-        """SHA-256 over the live database file and its ``-wal`` file, if present."""
+        """SHA-256 over the live database file and its ``-wal`` file, if present.
+
+        The files are read in a child process. The caller (``migrate``) holds a
+        SQLite connection to the database, and closing a descriptor this process
+        opened on the file would release every POSIX lock the process holds on
+        it, SQLite's included; another process could then delete the ``-wal``
+        under the upgrade (sqlite.org/howtocorrupt.html, section 2.2). A child
+        holds none of those locks. A failed child raises: there is no fallback
+        to reading the files in this process.
+        """
         db_path = self.settings.db_path
         wal_path = db_path.with_name(db_path.name + "-wal")
-        parts = [self._hash_file(db_path)]
-        if wal_path.exists():
-            parts.append(self._hash_file(wal_path))
-        return sha256("|".join(parts).encode("ascii")).hexdigest()
+        try:
+            child = subprocess.run(
+                [sys.executable, "-I", "-c", _FINGERPRINT_CODE]
+                + [str(db_path), str(wal_path)],
+                stdin=subprocess.DEVNULL,
+                capture_output=True,
+                text=True,
+                errors="replace",
+                timeout=_FINGERPRINT_TIMEOUT_S,
+                check=False,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise RuntimeError(
+                f"The process that fingerprints {db_path} did not finish within "
+                f"{_FINGERPRINT_TIMEOUT_S:g} s"
+            ) from exc
+        except OSError as exc:
+            raise RuntimeError(
+                f"Could not start the process that fingerprints {db_path}: {exc}"
+            ) from exc
+        digest = child.stdout.strip()
+        if child.returncode != 0 or not re.fullmatch(r"[0-9a-f]{64}", digest):
+            raise RuntimeError(
+                f"The process that fingerprints {db_path} failed with exit code "
+                f"{child.returncode}: {child.stderr.strip()[-500:]}"
+            )
+        return digest
 
     def find_pre_migration_backup(self, pre_migration: dict[str, Any]) -> Path | None:
         """Return a verified backup of this database whose manifest records ``pre_migration``."""
@@ -127,6 +184,10 @@ class BackupManager:
             return None
         for sqlite_path in self.settings.backup_dir.glob("issue_memory_*.sqlite3"):
             if not _BACKUP_NAME.fullmatch(sqlite_path.name):
+                continue
+            # Never open the live database here: closing it would drop this
+            # process's SQLite locks (a backup name may link to the live file).
+            if _same_file(sqlite_path, self.settings.db_path):
                 continue
             manifest = self._load_manifest(sqlite_path) or {}
             if (

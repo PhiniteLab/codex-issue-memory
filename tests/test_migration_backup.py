@@ -3,6 +3,8 @@ migration runs, and a failed backup aborts the upgrade with the data unchanged."
 
 from __future__ import annotations
 
+import hashlib
+import json
 import os
 import sqlite3
 import subprocess
@@ -13,6 +15,7 @@ import time
 from pathlib import Path
 import unittest
 from collections.abc import Callable
+from typing import Any
 from unittest import mock
 
 from codex_issue_memory.backup import BackupManager
@@ -26,6 +29,24 @@ V15_TABLES = (
     "experiment_metrics",
     "algorithm_comparison_results",
 )
+
+
+def _posix_locks(path: Path) -> list[str]:
+    """The POSIX (fcntl) locks this process holds on ``path``'s inode, from /proc/locks."""
+    inode = f":{path.stat().st_ino}"
+    pid = str(os.getpid())
+    held = []
+    for line in Path("/proc/locks").read_text().splitlines():
+        # "1: POSIX  ADVISORY  READ  <pid> <maj>:<min>:<inode> <start> <end>"
+        fields = line.split()
+        if (
+            len(fields) >= 8
+            and fields[1] == "POSIX"
+            and fields[4] == pid
+            and fields[5].endswith(inode)
+        ):
+            held.append(f"{fields[3]} {fields[6]}-{fields[7]}")
+    return held
 
 
 class MigrationBackupTests(unittest.TestCase):
@@ -332,6 +353,98 @@ class MigrationBackupTests(unittest.TestCase):
             BackupManager(linked.settings).source_fingerprint(),
             BackupManager(self.store.settings).source_fingerprint(),
         )
+
+    @unittest.skipUnless(sys.platform.startswith("linux"), "reads /proc/locks")
+    def test_the_upgrade_keeps_its_sqlite_lock_through_fingerprint_and_backup(
+        self,
+    ) -> None:
+        # Closing a descriptor this process opened on the database releases every
+        # POSIX lock the process holds on it, SQLite's included; another process
+        # could then delete the -wal under the running upgrade.
+        self._v14_with_rows()
+        db_path = self.store.settings.db_path
+        real_fingerprint = BackupManager.source_fingerprint
+        real_create_backup = BackupManager.create_backup
+        locks: dict[str, list[str]] = {}
+
+        def fingerprint(manager: BackupManager) -> str:
+            locks["before fingerprint"] = _posix_locks(db_path)
+            value = real_fingerprint(manager)
+            locks["after fingerprint"] = _posix_locks(db_path)
+            return value
+
+        def create_backup(manager: BackupManager, **kwargs: Any) -> Any:
+            result = real_create_backup(manager, **kwargs)
+            locks["after backup"] = _posix_locks(db_path)
+            return result
+
+        with (
+            mock.patch.object(BackupManager, "source_fingerprint", fingerprint),
+            mock.patch.object(BackupManager, "create_backup", create_backup),
+        ):
+            state = self.store.migrate()
+
+        self.assertEqual(state.current_version, 15)
+        held = locks["before fingerprint"]
+        self.assertTrue(held, "premise: the upgrade's WAL connection holds a lock")
+        self.assertEqual(locks["after fingerprint"], held)
+        self.assertEqual(locks["after backup"], held)
+
+    def test_the_fingerprint_format_is_unchanged_so_recorded_manifests_match(
+        self,
+    ) -> None:
+        self._v14_with_rows()
+        db_path = self.store.settings.db_path
+        wal_path = db_path.with_name(db_path.name + "-wal")
+        manager = BackupManager(self.store.settings)
+
+        def digest(*paths: Path) -> str:
+            parts = [hashlib.sha256(path.read_bytes()).hexdigest() for path in paths]
+            return hashlib.sha256("|".join(parts).encode("ascii")).hexdigest()
+
+        self.assertFalse(wal_path.exists())
+        self.assertEqual(manager.source_fingerprint(), digest(db_path))
+        wal_path.write_bytes(b"frames a manifest recorded")
+        self.assertEqual(manager.source_fingerprint(), digest(db_path, wal_path))
+
+    def test_backup_reuse_never_hashes_a_link_to_the_live_database(self) -> None:
+        self._v14_with_rows()
+        settings = self.store.settings
+        settings.backup_dir.mkdir(parents=True, exist_ok=True)
+        link = settings.backup_dir / "issue_memory_20250101_000000.sqlite3"
+        os.link(settings.db_path, link)
+        manager = BackupManager(settings)
+        pre = {"from": 14}
+        # A manifest that matches, so only the guard keeps the live file unread.
+        manager._manifest_path(link).write_text(
+            json.dumps({"pre_migration": pre, "source_db": str(settings.db_path)}),
+            encoding="utf-8",
+        )
+        hashed: list[Path] = []
+        real_hash = manager._hash_file
+
+        def record(path: Path) -> str:
+            hashed.append(Path(path))
+            return real_hash(path)
+
+        with mock.patch.object(manager, "_hash_file", side_effect=record):
+            self.assertIsNone(manager.find_pre_migration_backup(pre))
+        self.assertNotIn(link, hashed)
+
+    def test_a_failed_fingerprint_process_aborts_the_upgrade(self) -> None:
+        pattern_id = self._v14_with_rows()
+
+        # No fallback to hashing in this process: the upgrade must not go ahead.
+        with (
+            mock.patch(
+                "codex_issue_memory.backup._FINGERPRINT_CODE", "raise SystemExit(3)"
+            ),
+            self.assertRaises(MigrationError) as ctx,
+        ):
+            self.store.initialize()
+
+        self._assert_aborted_unchanged(pattern_id, ctx.exception)
+        self.assertEqual(self._backups(), [])
 
     @unittest.skipIf(os.name != "posix", "the migration lock is POSIX flock")
     def test_concurrent_starts_on_v14_take_one_backup_and_all_succeed(self) -> None:
