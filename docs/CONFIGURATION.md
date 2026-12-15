@@ -232,6 +232,24 @@ If you still want a bounded total-process ceiling for a specific deployment, you
 | `ISSUE_MEMORY_STRATEGY_HALF_LIFE_DAYS` | `75` | Decay half-life for strategy statistics |
 | `ISSUE_MEMORY_VARIANT_HALF_LIFE_DAYS` | `35` | Decay half-life for variant statistics |
 
+## Experimental research module: RSCB-MC shadow mode
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW` | disabled (runtime default; no installer or template sets it) | Log the action the RSCB-MC controller (arXiv:2604.27283, `full_rscb_mc` parameters) would take for each logged `issue_match` |
+
+This is a research module, not a retrieval feature. It is **shadow only**: when enabled,
+each `issue_match` that writes a retrieval event (telemetry enabled) also writes one row to
+`rl_policy_decisions` with `policy_name = 'rscb_mc_shadow'`, linked to that event: the selected
+action, the per-action scores, the risk estimate, and a state holding only numeric context
+features, candidate ids, action keys and the baseline decision status (no query text, file
+paths or memory text). The controller sees the full ranked list, also when the baseline
+decision abstains. It never applies its action, never learns from feedback, and the
+`issue_match` response is identical with the flag on or off; a shadow failure is logged and
+dropped. It makes no claim that RSCB-MC retrieves better than the baseline decision policy.
+Cost: one extra SQLite write per logged match (several milliseconds). Shadow rows are pruned
+with the retrieval telemetry (`ISSUE_MEMORY_TELEMETRY_RETENTION_DAYS`).
+
 ## Preferences and guardrails
 
 | Variable | Default | Purpose |

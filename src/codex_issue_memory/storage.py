@@ -16,6 +16,7 @@ from .lifecycle import read_server_lifecycle_status
 from .backup import BackupManager
 from .migrations import MigrationRunner, PreMigrationBackupError, SchemaState
 from .normalization import comma_join, parse_tag_string, tokenize
+from .rl_shadow import RSCB_MC_SHADOW_POLICY_NAME
 from .settings import Settings
 
 _logger = logging.getLogger(__name__)
@@ -1619,6 +1620,18 @@ class IssueMemoryStore:
             conn.execute(
                 "DELETE FROM retrieval_events WHERE created_at < ?", (telemetry_cutoff,)
             )
+            # RSCB-MC shadow rows share the telemetry window; research rows
+            # (other policy names) are not operational data and are kept.
+            shadow_count = int(
+                conn.execute(
+                    "SELECT COUNT(*) AS count FROM rl_policy_decisions WHERE policy_name = ? AND created_at < ?",
+                    (RSCB_MC_SHADOW_POLICY_NAME, telemetry_cutoff),
+                ).fetchone()["count"]
+            )
+            conn.execute(
+                "DELETE FROM rl_policy_decisions WHERE policy_name = ? AND created_at < ?",
+                (RSCB_MC_SHADOW_POLICY_NAME, telemetry_cutoff),
+            )
             review_count = int(
                 conn.execute(
                     "SELECT COUNT(*) AS count FROM review_queue WHERE status != 'pending' AND COALESCE(resolved_at, created_at) < ?",
@@ -1632,6 +1645,7 @@ class IssueMemoryStore:
         return {
             "expired_session_memory_deleted": expired_session_rows,
             "retrieval_events_deleted": retrieval_count,
+            "rl_shadow_decisions_deleted": shadow_count,
             "resolved_reviews_deleted": review_count,
         }
 

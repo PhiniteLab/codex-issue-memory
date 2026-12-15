@@ -66,6 +66,7 @@ class Settings:
     dense_model_name: str
     enable_strategy_bandit: bool
     enable_strategy_bandit_shadow_mode: bool
+    enable_rscb_mc_shadow: bool
     strategy_overlay_scale: float
     variant_overlay_scale: float
     safe_override_margin: float
@@ -313,6 +314,12 @@ class Settings:
             not in {"0", "false", "no"},
             enable_strategy_bandit_shadow_mode=os.environ.get(
                 "ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT_SHADOW_MODE", "0"
+            )
+            .strip()
+            .lower()
+            not in {"0", "false", "no"},
+            enable_rscb_mc_shadow=os.environ.get(
+                "ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW", "0"
             )
             .strip()
             .lower()

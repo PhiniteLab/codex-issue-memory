@@ -180,6 +180,20 @@ class IssueMatcher:
             for index, match in enumerate(visible_matches, start=1):
                 match.candidate_rank = index
                 match.retrieval_candidate_id = ids_by_rank.get(index)
+            event_id = event_meta.get("event_id")
+            if self.settings.enable_rscb_mc_shadow and event_id is not None:
+                # Research shadow: logs the RSCB-MC action over the FULL ranked list
+                # (also on abstain), after the event's own transaction has committed.
+                # It never raises and never changes what is returned.
+                from .rl_shadow import log_rscb_mc_shadow_decision
+
+                log_rscb_mc_shadow_decision(
+                    self.store,
+                    retrieval_event_id=int(event_id),
+                    ranked=ranked,
+                    decision=decision,
+                    profile=profile,
+                )
 
         return visible_matches, decision, event_meta
 
