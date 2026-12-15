@@ -60,3 +60,6 @@ yarn-error.log*
 # Misc
 *.bak
 *.tmp
+
+# Generated output of `make paper-*` in a checkout
+/reports/paper/

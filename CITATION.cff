@@ -1,0 +1,35 @@
+cff-version: 1.2.0
+message: >-
+  If you use this software or the accompanying paper, please cite the
+  preferred-citation entry below.
+type: software
+title: codex-issue-memory
+abstract: >-
+  Local-first MCP issue-memory server for Codex, together with the offline
+  benchmark and reporting pipeline of the RSCB-MC risk-sensitive contextual
+  bandit memory controller published as arXiv:2604.27283.
+authors:
+  - family-names: Iscan
+    given-names: Mehmet
+    affiliation: PythaLab, Yildiz Technical University
+repository-code: https://github.com/PhiniteLab/codex-issue-memory
+license: MIT
+identifiers:
+  - type: doi
+    value: 10.48550/arXiv.2604.27283
+    description: arXiv DOI for the accompanying paper
+preferred-citation:
+  type: article
+  title: >-
+    Learning When to Remember: Risk-Sensitive Contextual Bandits for
+    Abstention-Aware Memory Retrieval in LLM-Based Coding Agents
+  authors:
+    - family-names: Iscan
+      given-names: Mehmet
+      affiliation: PythaLab, Yildiz Technical University
+  year: 2026
+  identifiers:
+    - type: doi
+      value: 10.48550/arXiv.2604.27283
+      description: arXiv DOI
+  url: https://arxiv.org/abs/2604.27283

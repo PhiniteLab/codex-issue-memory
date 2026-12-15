@@ -30,9 +30,14 @@ dependencies = [
 dev = [
   "pytest>=8.0.0",
 ]
+# Optional: figures of the paper pipeline (`make paper-plots`) only.
+paper = [
+  "matplotlib>=3.8",
+]
 
 [project.scripts]
 issue-memory-maint = "codex_issue_memory.maintenance:main"
+issue-memory-paper = "codex_issue_memory.paper_cli:main"
 
 [tool.setuptools]
 package-dir = {"" = "src"}
@@ -46,3 +51,6 @@ codex_issue_memory = ["sql/*.sql"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "F"]

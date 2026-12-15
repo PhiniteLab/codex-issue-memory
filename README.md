@@ -250,6 +250,95 @@ reports_lifecycle_investigation/    historical lifecycle debugging notes and tes
 
 Contributions improving install clarity, retrieval quality, operational safety, and validation are welcome. See [`CONTRIBUTING.md`](CONTRIBUTING.md) and [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md).
 
+## Paper Pipeline
+
+This repository carries the code behind the paper *Learning When to Remember:
+Risk-Sensitive Contextual Bandits for Abstention-Aware Memory Retrieval in
+LLM-Based Coding Agents* (arXiv:2604.27283, DOI
+[10.48550/arXiv.2604.27283](https://doi.org/10.48550/arXiv.2604.27283)).
+RSCB-MC, the risk-sensitive contextual bandit memory controller of the paper, is
+a research module: it lives in `src/codex_issue_memory/rl/` and is evaluated
+offline only. It is not wired into the MCP server's runtime decisions.
+
+The benchmark and reporting pipeline is exposed through `make` targets. The
+Python package/import root remains `codex_issue_memory`; these targets only run
+local deterministic experiment scripts and write artifacts under
+`reports/paper` (generated output, ignored by git). For environments that
+already installed the package entry points, the same surface is also exposed as
+`issue-memory-paper`, which keeps paper-only commands separate from the
+operational `issue-memory-maint` CLI. The pipeline needs a source checkout, and
+`pip install -e '.[paper]'` adds `matplotlib` for the figures only.
+
+```bash
+make paper-build-smoke
+make paper-build-full
+make paper-validate-data
+make paper-retrieval
+make paper-paraphrase
+make paper-hard-negative
+make paper-abstention
+make paper-algorithm-comparison
+make paper-bandit
+make paper-reward-sensitivity
+make paper-ablation
+make paper-context-budget
+make paper-agent-dry-run
+make paper-report
+make paper-plots
+```
+
+Run the complete smoke pipeline:
+
+```bash
+make paper-all-smoke
+```
+
+Run the full benchmark pipeline over `data/paper_benchmark` with multi-seed
+algorithm/replay summaries:
+
+```bash
+make paper-all-full
+```
+
+The numbers produced by `make paper-all-smoke` come from the small committed
+seed dataset (`data/paper_seed`) with seeds 0 and 1. They are smoke-scale
+results that check the pipeline end to end, not the full-scale evaluation of the
+paper.
+
+Check that the smoke results reproduce byte for byte:
+
+```bash
+make paper-verify-smoke
+```
+
+This regenerates the seed data and the smoke result files into a temporary
+directory, writes nothing into the checkout, and compares every file with the
+sha256 manifest in `tests/fixtures/paper_smoke_sha256.json`. It also runs as
+part of the test suite. The plot report and the figures are outside the
+manifest because they depend on `matplotlib`.
+
+Useful overrides:
+
+```bash
+make paper-all-smoke PYTHON=venv/bin/python OUTPUT_DIR=reports/paper SEEDS=0,1
+make paper-all-full PYTHON=venv/bin/python FULL_SEEDS=0,1,2,3,4,5,6,7,8,9
+```
+
+Equivalent installed CLI examples:
+
+```bash
+issue-memory-paper build-smoke --seed 0 --output-dir data/paper_seed
+issue-memory-paper validate-data --data-dir data/paper_seed --data-scale smoke
+issue-memory-paper retrieval --data-dir data/paper_seed --output-dir reports/paper --seed 0
+issue-memory-paper agent-dry-run --data-dir data/paper_seed --output-dir reports/paper --seed 0 --max-steps 8
+issue-memory-paper report --output-dir reports/paper
+issue-memory-paper plots --output-dir reports/paper
+```
+
+The paper pipeline is offline: no network calls and no live LLM calls are made by
+the seed/full benchmark scripts. See [`docs/paper/REPRODUCIBILITY.md`](docs/paper/REPRODUCIBILITY.md)
+for the reproducibility notes.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
