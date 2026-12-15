@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any
 
 try:  # Python 3.11+
-    import tomllib
+    import tomllib  # pyright: ignore[reportMissingImports]
 except ImportError:  # pragma: no cover - Python 3.10
     try:
         import tomli as tomllib  # type: ignore[no-redef]

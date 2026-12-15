@@ -18,7 +18,7 @@ from types import ModuleType
 import pytest
 
 try:
-    import tomllib
+    import tomllib  # pyright: ignore[reportMissingImports]
 except ImportError:  # Python 3.10
     try:
         import tomli as tomllib  # type: ignore[no-redef]
