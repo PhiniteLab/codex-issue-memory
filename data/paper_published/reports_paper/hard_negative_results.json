@@ -1,0 +1,102 @@
+{
+  "results": [
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 0,
+      "correct_abstention_rate": 0.0,
+      "false_positive_count": 24,
+      "false_positive_rate": 0.75,
+      "method": "static_hybrid",
+      "notes": "static hybrid injects top-1 without abstention",
+      "status": "applicable",
+      "unsafe_injection_count": 32,
+      "unsafe_injection_rate": 1.0
+    },
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 32,
+      "correct_abstention_rate": 1.0,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "method": "static_hybrid_with_abstention",
+      "notes": "abstained below threshold 0.500",
+      "status": "applicable",
+      "unsafe_injection_count": 0,
+      "unsafe_injection_rate": 0.0
+    },
+    {
+      "ambiguous_safe_count": 6,
+      "ambiguous_safe_rate": 0.1875,
+      "case_count": 32,
+      "correct_abstention_count": 10,
+      "correct_abstention_rate": 0.3125,
+      "false_positive_count": 16,
+      "false_positive_rate": 0.5,
+      "method": "thompson",
+      "notes": "policy action high_recall_retrieval; policy action ask_feedback; policy action abstain; policy action high_precision_retrieval; policy action no_memory; policy action top3_summary; policy action top1_resolution",
+      "status": "applicable",
+      "unsafe_injection_count": 16,
+      "unsafe_injection_rate": 0.5
+    },
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 0,
+      "correct_abstention_rate": 0.0,
+      "false_positive_count": 24,
+      "false_positive_rate": 0.75,
+      "method": "linucb",
+      "notes": "policy action top1_resolution",
+      "status": "applicable",
+      "unsafe_injection_count": 32,
+      "unsafe_injection_rate": 1.0
+    },
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 32,
+      "correct_abstention_rate": 1.0,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "method": "risk_sensitive_thompson",
+      "notes": "policy action no_memory",
+      "status": "applicable",
+      "unsafe_injection_count": 0,
+      "unsafe_injection_rate": 0.0
+    },
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 32,
+      "correct_abstention_rate": 1.0,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "method": "full_rscb_mc",
+      "notes": "policy action no_memory",
+      "status": "applicable",
+      "unsafe_injection_count": 0,
+      "unsafe_injection_rate": 0.0
+    },
+    {
+      "ambiguous_safe_count": 0,
+      "ambiguous_safe_rate": 0.0,
+      "case_count": 32,
+      "correct_abstention_count": 32,
+      "correct_abstention_rate": 1.0,
+      "false_positive_count": 0,
+      "false_positive_rate": 0.0,
+      "method": "oracle_upper_bound",
+      "notes": "gold label upper bound abstains on no-gold cases",
+      "status": "applicable",
+      "unsafe_injection_count": 0,
+      "unsafe_injection_rate": 0.0
+    }
+  ]
+}

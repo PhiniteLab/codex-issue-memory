@@ -121,33 +121,47 @@ def test_four_passes_do_not_reproduce_the_published_counts(
 TRUSTED_REASON = "rl-trusted-contextual-injection"
 
 
-def test_live_200_lead_is_the_trusted_injection_bypass(
-    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], tmp_path: Path
-) -> None:
-    # Over the 5 x 40 stream full_rscb_mc takes the trusted-injection path exactly once and has
-    # 121 successes; with rl_safety_bypass_enabled false in a scratch copy of its config it takes
-    # the path never and has 120, the count of risk_sensitive_thompson.
+def live_bypass_facts(
+    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], scratch: Path
+) -> dict[str, int]:
+    """Successes and trusted-injection decisions of ``full_rscb_mc`` over the 5 x 40 stream, flag on and off."""
     method = "full_rscb_mc"
 
     def trusted_decisions(result: dict[str, Any]) -> int:
         return sum(episode["decision_reason"] == TRUSTED_REASON for episode in result["episodes"])
 
     on = _reconstruct(events, configs, method, passes=5)
-    assert (int(on["metrics"]["success_count"]), trusted_decisions(on)) == (121, 1)
 
-    scratch = tmp_path / "rl"
-    shutil.copytree(CONFIG_DIR, scratch)
-    path = scratch / f"{method}.json"
+    copied = scratch / "rl"
+    shutil.copytree(CONFIG_DIR, copied)
+    path = copied / f"{method}.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["policy_parameters"]["rl_safety_bypass_enabled"] is True
     payload["policy_parameters"]["rl_safety_bypass_enabled"] = False
     path.write_text(json.dumps(payload), encoding="utf-8")
-    off_configs = {method: load_method_configs(scratch)[method]}
-    off = _reconstruct(events, off_configs, method, passes=5)
-    assert (int(off["metrics"]["success_count"]), trusted_decisions(off)) == (120, 0)
-    assert int(off["metrics"]["success_count"]) == int(
-        _reconstruct(events, configs, "risk_sensitive_thompson", passes=5)["metrics"]["success_count"]
-    )
+    off = _reconstruct(events, {method: load_method_configs(copied)[method]}, method, passes=5)
+
+    baseline = _reconstruct(events, configs, "risk_sensitive_thompson", passes=5)
+    return {
+        "success_on": int(on["metrics"]["success_count"]),
+        "trusted_on": trusted_decisions(on),
+        "success_off": int(off["metrics"]["success_count"]),
+        "trusted_off": trusted_decisions(off),
+        "success_baseline": int(baseline["metrics"]["success_count"]),
+    }
+
+
+def test_live_200_lead_is_the_trusted_injection_bypass(
+    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], tmp_path: Path
+) -> None:
+    # Over the 5 x 40 stream full_rscb_mc takes the trusted-injection path exactly once and has
+    # 121 successes; with rl_safety_bypass_enabled false in a scratch copy of its config it takes
+    # the path never and has 120, the count of risk_sensitive_thompson.
+    facts = live_bypass_facts(events, configs, tmp_path)
+
+    assert (facts["success_on"], facts["trusted_on"]) == (121, 1)
+    assert (facts["success_off"], facts["trusted_off"]) == (120, 0)
+    assert facts["success_off"] == facts["success_baseline"]
 
 
 def test_compare_counts_flags_a_changed_field(

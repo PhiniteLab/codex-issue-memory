@@ -233,8 +233,9 @@ make paper-all-full
 The numbers produced by `make paper-all-smoke` come from the small committed
 seed dataset (`data/paper_seed`) with seeds 0 and 1. The paper's offline
 evaluation is this smoke-scale run: `make paper-verify-smoke` regenerates its 42
-result files and checks them against the sha256 manifest of the result files
-committed with arXiv v1, byte for byte. Eight of the ten compared methods ignore
+result files and checks them against the sha256 manifest of the published result
+files, byte for byte. The 42 published files themselves (the arXiv v1 results) are in
+`data/paper_published/reports_paper`, so anyone can compare them with the regenerated ones. Eight of the ten compared methods ignore
 the seed, and the sample is 40 replay events. The 200-case live hot-path table is
 those 40 events replayed five times; its counts are reproduced by
 `tests/test_hot_path_timing.py`, and its latencies are not: the script that
@@ -252,8 +253,9 @@ make paper-verify-smoke
 
 This regenerates the seed data and the smoke result files into a temporary
 directory, writes nothing into the checkout, and compares every file with the
-sha256 manifest in `tests/fixtures/paper_smoke_sha256.json`. It also runs as
-part of the test suite. The plot report and the figures are outside the
+sha256 manifest in `tests/fixtures/paper_smoke_sha256.json`; a second test checks that
+the committed files in `data/paper_published/reports_paper` have the same checksums.
+It also runs as part of the test suite. The plot report and the figures are outside the
 manifest because they depend on `matplotlib`.
 
 Useful overrides:

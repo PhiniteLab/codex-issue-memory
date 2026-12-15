@@ -8,7 +8,9 @@ This document gives reproducibility commands for **Learning When to Remember: Ri
 - Python import/package root: `codex_issue_memory` under `src/codex_issue_memory`.
 - Do not rename the package.
 - Paper seed/full benchmark generation uses no network, hosted LLM, or external API calls.
-- Use `.venv/bin/python` or `python3` if bare `python` is unavailable.
+- Run every command from the repository root: the default config and data paths (`configs/rl`, `configs/paper/default.json`, `data/paper_seed`) are relative to the working directory, and a step run from another directory stops with an error that names the missing path.
+- Use the interpreter of the environment where the package is installed. The `Makefile` picks `venv/bin/python` when it exists and `python3` otherwise; pass another one with `make PYTHON=...`, for example `make paper-all-smoke PYTHON=/path/to/env/bin/python`.
+- The byte-for-byte reproduction of the 42 smoke result files was checked on Python 3.10 and 3.12 in CI. Python 3.11 is supported by the package but was not run for this check.
 
 ## Seeds and scales
 
@@ -64,7 +66,7 @@ plots.
 `FULL_SEEDS=0,1,2,3,4,5,6,7,8,9` by default. Override variables when needed:
 
 ```bash
-make paper-all-full PYTHON=.venv/bin/python OUTPUT_DIR=reports/paper FULL_SEEDS=0,1,2,3,4,5,6,7,8,9
+make paper-all-full PYTHON=venv/bin/python OUTPUT_DIR=reports/paper FULL_SEEDS=0,1,2,3,4,5,6,7,8,9
 ```
 
 For installed editable environments, the same bounded surface is available as
@@ -124,7 +126,28 @@ Core outputs appear under `reports/paper/`:
 - `PAPER_RESULTS_SUMMARY.md`
 - PNG figures under `reports/paper/figures/` when Matplotlib is available.
 
+## Compare with the published files
+
+The 42 result files of the arXiv v1 release are in `data/paper_published/reports_paper`,
+byte for byte. `tests/fixtures/paper_smoke_sha256.json` lists their sha256 values, and
+`tests/test_paper_published_files.py` checks that the committed files match the list.
+To compare them with a fresh run from the repository root:
+
+```bash
+make paper-all-smoke OUTPUT_DIR=/tmp/paper_out
+for f in data/paper_published/reports_paper/*; do cmp "$f" "/tmp/paper_out/$(basename "$f")" || echo "differs: $f"; done
+```
+
+No `differs:` line means all 42 regenerated files equal the published ones. The plot
+report and figures are not among the 42 (they need `matplotlib`).
+
 ## Config directories
+
+A config file that is present must also be a config. A method config in `configs/rl/`
+is a JSON object whose `method_name` equals its file name and which holds a
+`policy_parameters` and a `reward_parameters` object; a paper config needs a
+`method_name` and a `thresholds` object. Anything else, and a second file for one
+method, stops the step with an error that names the file; nothing is written.
 
 - Paper retrieval/static configs: `configs/paper/`.
 - RL/reward configs: `configs/rl/`.

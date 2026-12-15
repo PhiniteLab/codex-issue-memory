@@ -1,0 +1,64 @@
+{
+  "results": [
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "Top-1 accuracy": 1.0,
+      "mean_latency_ms": 1.64,
+      "method": "lexical_only",
+      "nDCG@3": 1.0,
+      "notes": "deterministic in-memory adapter",
+      "query_count": 24,
+      "status": "applicable"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "Top-1 accuracy": 1.0,
+      "mean_latency_ms": 2.44,
+      "method": "static_hybrid",
+      "nDCG@3": 1.0,
+      "notes": "deterministic in-memory adapter",
+      "query_count": 24,
+      "status": "applicable"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "Top-1 accuracy": 1.0,
+      "mean_latency_ms": 2.74,
+      "method": "static_hybrid_with_abstention",
+      "nDCG@3": 1.0,
+      "notes": "deterministic in-memory adapter",
+      "query_count": 24,
+      "status": "applicable"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "Top-1 accuracy": 1.0,
+      "mean_latency_ms": 3.44,
+      "method": "full_system",
+      "nDCG@3": 1.0,
+      "notes": "deterministic in-memory adapter",
+      "query_count": 24,
+      "status": "applicable"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "Top-1 accuracy": 1.0,
+      "mean_latency_ms": 0.74,
+      "method": "oracle_upper_bound",
+      "nDCG@3": 1.0,
+      "notes": "gold label upper bound",
+      "query_count": 24,
+      "status": "applicable"
+    }
+  ]
+}

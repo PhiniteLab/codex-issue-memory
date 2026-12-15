@@ -66,6 +66,7 @@ EXPECTED_REWARD_DIFF: dict[str, tuple[float, float]] = {"gamma": (4.0, 6.0)}
 
 # Methods whose action sequence changes with the seed. The other eight ignore it.
 SEED_DEPENDENT = {"epsilon_greedy", "thompson"}
+SEEDS_CHECKED = (0, 1, 2, 3)
 
 
 @pytest.fixture(scope="module")
@@ -107,14 +108,27 @@ def test_both_rscb_rows_are_one_policy_class(configs: dict[str, dict[str, Any]])
     assert type(full) is type(baseline) is RiskSensitiveThompsonPolicy
 
 
-def test_the_two_rows_differ_in_exactly_the_pinned_values(configs: dict[str, dict[str, Any]]) -> None:
+def constructed_policy_diff(configs: dict[str, dict[str, Any]]) -> dict[str, tuple[Any, Any]]:
+    """Values in which the policy built from the ``full_rscb_mc`` config differs from the baseline's."""
     full = build_experiment_policy(FULL, configs[FULL], 0).to_dict()  # type: ignore[attr-defined]
     baseline = build_experiment_policy(BASELINE, configs[BASELINE], 0).to_dict()  # type: ignore[attr-defined]
     assert full.pop("policy_name") == FULL
     assert baseline.pop("policy_name") == BASELINE
     assert set(full) == set(baseline)
-    differing = {key: (full[key], baseline[key]) for key in full if full[key] != baseline[key]}
-    assert differing == EXPECTED_POLICY_DIFF
+    return {key: (full[key], baseline[key]) for key in full if full[key] != baseline[key]}
+
+
+def raw_policy_key_diff(configs: dict[str, dict[str, Any]]) -> set[str]:
+    """``policy_parameters`` keys of the two config files that differ in value or are present in one only."""
+    full, baseline = configs[FULL]["policy_parameters"], configs[BASELINE]["policy_parameters"]
+    return {key for key in set(full) | set(baseline) if full.get(key, _ABSENT) != baseline.get(key, _ABSENT)}
+
+
+_ABSENT = object()
+
+
+def test_the_two_rows_differ_in_exactly_the_pinned_values(configs: dict[str, dict[str, Any]]) -> None:
+    assert constructed_policy_diff(configs) == EXPECTED_POLICY_DIFF
 
     reward_full = reward_config_from_method_config(configs[FULL])
     reward_baseline = reward_config_from_method_config(configs[BASELINE])
@@ -184,17 +198,23 @@ def test_the_rng_guard_catches_a_policy_that_does_sample(
 # --- (c) seeds ---------------------------------------------------------------------------------
 
 
-def test_only_two_of_ten_methods_depend_on_the_seed(
-    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]]
-) -> None:
+def seed_dependent_methods(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]]) -> set[str]:
+    """Methods whose action sequence changes over ``SEEDS_CHECKED``; for the others the metric row is identical too."""
     dependent: set[str] = set()
     for method in METHODS:
-        runs = [_replay(events, configs, method, seed) for seed in (0, 1, 2, 3)]
+        runs = [_replay(events, configs, method, seed) for seed in SEEDS_CHECKED]
         if len({tuple(_actions(run)) for run in runs}) > 1:
             dependent.add(method)
         else:
             # seed-invariant: not only the actions, the whole metric row is identical
             assert all(run["metrics"] == runs[0]["metrics"] for run in runs), method
+    return dependent
+
+
+def test_only_two_of_ten_methods_depend_on_the_seed(
+    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]]
+) -> None:
+    dependent = seed_dependent_methods(events, configs)
     assert dependent == SEED_DEPENDENT
     assert len(METHODS) - len(dependent) == 8
 
@@ -215,43 +235,75 @@ def test_seeds_zero_and_one_give_identical_results_for_eight_methods(
 # --- (d) the trusted-injection bypass ----------------------------------------------------------
 
 
-def test_bypass_accounts_for_the_whole_one_event_lead(
-    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], tmp_path: Path
-) -> None:
+def bypass_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], scratch: Path) -> dict[str, float]:
+    """Replay facts behind the one-event lead: counts with the flag on, and with it off in a scratch copy."""
     for method in (FULL, BASELINE):
         assert build_experiment_policy(method, configs[method], 0).rl_safety_bypass_enabled is True  # type: ignore[attr-defined]
 
     full = _replay(events, configs, FULL)
     baseline = _replay(events, configs, BASELINE)
-    assert _reasons(full)[TRUSTED_REASON] == 1
-    assert _reasons(baseline)[TRUSTED_REASON] == 0
-    assert (full["metrics"]["success_count"], baseline["metrics"]["success_count"]) == (25.0, 24.0)
-    assert full["metrics"]["false_positive_count"] == baseline["metrics"]["false_positive_count"] == 0.0
 
     # Same config, bypass switched off in a scratch copy of the config directory.
-    scratch = tmp_path / "rl"
-    shutil.copytree(CONFIG_DIR, scratch)
-    path = scratch / f"{FULL}.json"
+    copied = scratch / "rl"
+    shutil.copytree(CONFIG_DIR, copied)
+    path = copied / f"{FULL}.json"
     payload = json.loads(path.read_text(encoding="utf-8"))
     assert payload["policy_parameters"]["rl_safety_bypass_enabled"] is True
     payload["policy_parameters"]["rl_safety_bypass_enabled"] = False
     path.write_text(json.dumps(payload), encoding="utf-8")
-    off = replay_algorithm(FULL, events, load_method_configs(scratch)[FULL], seed=0)
+    off = replay_algorithm(FULL, events, load_method_configs(copied)[FULL], seed=0)
 
-    assert _reasons(off)[TRUSTED_REASON] == 0
-    assert off["metrics"]["success_count"] == baseline["metrics"]["success_count"] == 24.0
-    assert off["metrics"]["false_positive_count"] == 0.0
+    return {
+        "success_on": full["metrics"]["success_count"],
+        "success_baseline": baseline["metrics"]["success_count"],
+        "success_off": off["metrics"]["success_count"],
+        "trusted_on": _reasons(full)[TRUSTED_REASON],
+        "trusted_baseline": _reasons(baseline)[TRUSTED_REASON],
+        "trusted_off": _reasons(off)[TRUSTED_REASON],
+        "fp_on": full["metrics"]["false_positive_count"],
+        "fp_baseline": baseline["metrics"]["false_positive_count"],
+        "fp_off": off["metrics"]["false_positive_count"],
+    }
+
+
+def test_bypass_accounts_for_the_whole_one_event_lead(
+    events: list[dict[str, Any]], configs: dict[str, dict[str, Any]], tmp_path: Path
+) -> None:
+    facts = bypass_facts(events, configs, tmp_path)
+
+    assert (facts["trusted_on"], facts["trusted_baseline"], facts["trusted_off"]) == (1, 0, 0)
+    assert (facts["success_on"], facts["success_baseline"]) == (25.0, 24.0)
+    assert facts["fp_on"] == facts["fp_baseline"] == 0.0
+    assert facts["success_off"] == facts["success_baseline"] == 24.0
+    assert facts["fp_off"] == 0.0
+
+
+def reversed_order_facts(events: list[dict[str, Any]], configs: dict[str, dict[str, Any]]) -> dict[str, float]:
+    """The two rows on the same 40 events in reverse order: the lead belongs to the published order."""
+    reverse = events[::-1]
+    full, baseline = _replay(reverse, configs, FULL), _replay(reverse, configs, BASELINE)
+    return {
+        "success_full": full["metrics"]["success_count"],
+        "success_baseline": baseline["metrics"]["success_count"],
+        "trusted_full": _reasons(full)[TRUSTED_REASON],
+        "trusted_baseline": _reasons(baseline)[TRUSTED_REASON],
+    }
 
 
 # --- (e) the false-positive denominator --------------------------------------------------------
 
 
-def test_seven_of_forty_events_can_produce_a_false_positive(events: list[dict[str, Any]]) -> None:
-    capable = [
+def fp_capable_events(events: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Events on which some available injecting action is labelled a false positive."""
+    return [
         event
         for event in events
         if any(derive_feedback_type(action, event) == "false_positive" for action in event["available_actions"])
     ]
+
+
+def test_seven_of_forty_events_can_produce_a_false_positive(events: list[dict[str, Any]]) -> None:
+    capable = fp_capable_events(events)
     assert len(events) == 40
     assert len(capable) == 7
     # An injecting action on any other event can never be labelled a false positive.
@@ -275,7 +327,8 @@ def test_both_rscb_rows_have_zero_false_positives_over_that_denominator(
 # --- (f) the server's shadow mode never reaches the bypass -------------------------------------
 
 
-def test_shadow_mode_cannot_reach_the_trusted_injection_bypass(events: list[dict[str, Any]]) -> None:
+def shadow_reason_counts(events: list[dict[str, Any]]) -> Counter[str]:
+    """Decision reasons of a fresh, never-updated shadow controller on each replay context."""
     assert RSCB_MC_PARAMETERS["policy_parameters"]["rl_safety_bypass_enabled"] is True
     assert RSCB_MC_PARAMETERS["policy_parameters"]["rl_trust_min_updates"] >= 1
 
@@ -289,5 +342,11 @@ def test_shadow_mode_cannot_reach_the_trusted_injection_bypass(events: list[dict
         decision = policy.select_action(event["context"], list(event["available_actions"]))
         reasons[decision.reason] += 1
         assert decision.metadata.get("trusted_rl_injection") in (None, False)
+    return reasons
+
+
+def test_shadow_mode_cannot_reach_the_trusted_injection_bypass(events: list[dict[str, Any]]) -> None:
+    reasons = shadow_reason_counts(events)
+
     assert reasons[TRUSTED_REASON] == 0
     assert reasons == Counter({"risk-sensitive-contextual-score": 25, "contextual-safety-abstention": 15})

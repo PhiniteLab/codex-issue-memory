@@ -1,0 +1,267 @@
+{
+  "evaluation_type": "proxy_agent_dry_run",
+  "llm_calls": 0,
+  "network_calls": 0,
+  "results": [
+    {
+      "false_memory_injection_count": 0,
+      "latency_ms": 18.0,
+      "notes": "dry-run baseline with no injected memory",
+      "repair_attempts": 1.4,
+      "risk_adjusted_utility": 0.534,
+      "runner": "without_memory",
+      "status": "proxy_evaluated",
+      "task_count": 5,
+      "task_results": [
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 18.2,
+          "repair_attempts": 1,
+          "selected_memory_mode": "no_memory",
+          "success": true,
+          "task_name": "duplicate_mcp_server",
+          "token_usage": 182,
+          "tool_calls": 4
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 19.2,
+          "repair_attempts": 1,
+          "selected_memory_mode": "no_memory",
+          "success": true,
+          "task_name": "sqlite_schema_missing",
+          "token_usage": 204,
+          "tool_calls": 4
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 16.2,
+          "repair_attempts": 2,
+          "selected_memory_mode": "no_memory",
+          "success": false,
+          "task_name": "wrong_virtualenv_path",
+          "token_usage": 190,
+          "tool_calls": 4
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 17.2,
+          "repair_attempts": 1,
+          "selected_memory_mode": "no_memory",
+          "success": true,
+          "task_name": "wrong_pythonpath",
+          "token_usage": 186,
+          "tool_calls": 4
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 19.2,
+          "repair_attempts": 2,
+          "selected_memory_mode": "no_memory",
+          "success": false,
+          "task_name": "stale_migration",
+          "token_usage": 218,
+          "tool_calls": 4
+        }
+      ],
+      "task_success": 0.6,
+      "token_usage": 196.0,
+      "tool_calls": 4.0
+    },
+    {
+      "false_memory_injection_count": 1,
+      "latency_ms": 39.04,
+      "notes": "dry-run static memory injection from fixed fixtures",
+      "repair_attempts": 1.4,
+      "risk_adjusted_utility": 0.296311,
+      "runner": "static_memory",
+      "status": "proxy_evaluated",
+      "task_count": 5,
+      "task_results": [
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 38.04,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "duplicate_mcp_server",
+          "token_usage": 273,
+          "tool_calls": 5
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 39.04,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "sqlite_schema_missing",
+          "token_usage": 295,
+          "tool_calls": 5
+        },
+        {
+          "false_memory_injection_count": 1,
+          "latency_ms": 42.04,
+          "repair_attempts": 3,
+          "selected_memory_mode": "top1_resolution",
+          "success": false,
+          "task_name": "wrong_virtualenv_path",
+          "token_usage": 299,
+          "tool_calls": 5
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 37.04,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "wrong_pythonpath",
+          "token_usage": 277,
+          "tool_calls": 5
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 39.04,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "stale_migration",
+          "token_usage": 291,
+          "tool_calls": 5
+        }
+      ],
+      "task_success": 0.8,
+      "token_usage": 287.0,
+      "tool_calls": 5.0
+    },
+    {
+      "false_memory_injection_count": 0,
+      "latency_ms": 31.28,
+      "notes": "dry-run policy-gated memory injection",
+      "repair_attempts": 1.0,
+      "risk_adjusted_utility": 0.910965,
+      "runner": "policy_memory",
+      "status": "proxy_evaluated",
+      "task_count": 5,
+      "task_results": [
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 31.48,
+          "repair_attempts": 1,
+          "selected_memory_mode": "short_hint",
+          "success": true,
+          "task_name": "duplicate_mcp_server",
+          "token_usage": 244,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 32.48,
+          "repair_attempts": 1,
+          "selected_memory_mode": "short_hint",
+          "success": true,
+          "task_name": "sqlite_schema_missing",
+          "token_usage": 266,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 29.48,
+          "repair_attempts": 1,
+          "selected_memory_mode": "short_hint",
+          "success": true,
+          "task_name": "wrong_virtualenv_path",
+          "token_usage": 234,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 30.48,
+          "repair_attempts": 1,
+          "selected_memory_mode": "short_hint",
+          "success": true,
+          "task_name": "wrong_pythonpath",
+          "token_usage": 248,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 32.48,
+          "repair_attempts": 1,
+          "selected_memory_mode": "short_hint",
+          "success": true,
+          "task_name": "stale_migration",
+          "token_usage": 262,
+          "tool_calls": 6
+        }
+      ],
+      "task_success": 1.0,
+      "token_usage": 250.8,
+      "tool_calls": 6.0
+    },
+    {
+      "false_memory_injection_count": 0,
+      "latency_ms": 36.024,
+      "notes": "dry-run risk-sensitive contextual bandit proxy",
+      "repair_attempts": 1.0,
+      "risk_adjusted_utility": 0.902215,
+      "runner": "rscb_mc",
+      "status": "proxy_evaluated",
+      "task_count": 5,
+      "task_results": [
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 39.84,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "duplicate_mcp_server",
+          "token_usage": 282,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 40.84,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "sqlite_schema_missing",
+          "token_usage": 304,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 19.76,
+          "repair_attempts": 1,
+          "selected_memory_mode": "abstain",
+          "success": true,
+          "task_name": "wrong_virtualenv_path",
+          "token_usage": 189,
+          "tool_calls": 5
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 38.84,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "wrong_pythonpath",
+          "token_usage": 286,
+          "tool_calls": 6
+        },
+        {
+          "false_memory_injection_count": 0,
+          "latency_ms": 40.84,
+          "repair_attempts": 1,
+          "selected_memory_mode": "top1_resolution",
+          "success": true,
+          "task_name": "stale_migration",
+          "token_usage": 300,
+          "tool_calls": 6
+        }
+      ],
+      "task_success": 1.0,
+      "token_usage": 272.2,
+      "tool_calls": 5.8
+    }
+  ]
+}

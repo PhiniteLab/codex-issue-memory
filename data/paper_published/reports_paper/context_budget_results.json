@@ -1,0 +1,62 @@
+{
+  "evaluation_type": "proxy_context_budget",
+  "llm_calls": 0,
+  "network_calls": 0,
+  "results": [
+    {
+      "case_count": 24,
+      "estimated_latency_ms": 0.0,
+      "estimated_token_cost": 0.0,
+      "expected_success_proxy": 0.608333,
+      "false_positive_influence_proxy": 0.0,
+      "mode": "no_memory",
+      "notes": "offline deterministic proxy; no LLM or network calls",
+      "risk_adjusted_utility": 0.608333,
+      "status": "proxy_evaluated"
+    },
+    {
+      "case_count": 24,
+      "estimated_latency_ms": 17.753333,
+      "estimated_token_cost": 41.083333,
+      "expected_success_proxy": 0.745,
+      "false_positive_influence_proxy": 0.12,
+      "mode": "short_hint",
+      "notes": "offline deterministic proxy; no LLM or network calls",
+      "risk_adjusted_utility": 0.485551,
+      "status": "proxy_evaluated"
+    },
+    {
+      "case_count": 24,
+      "estimated_latency_ms": 15.94,
+      "estimated_token_cost": 29.25,
+      "expected_success_proxy": 0.583333,
+      "false_positive_influence_proxy": 0.863333,
+      "mode": "top1_resolution",
+      "notes": "offline deterministic proxy; no LLM or network calls",
+      "risk_adjusted_utility": -1.15862,
+      "status": "proxy_evaluated"
+    },
+    {
+      "case_count": 24,
+      "estimated_latency_ms": 54.326667,
+      "estimated_token_cost": 157.416667,
+      "expected_success_proxy": 0.568333,
+      "false_positive_influence_proxy": 0.863333,
+      "mode": "top3_summary",
+      "notes": "offline deterministic proxy; no LLM or network calls",
+      "risk_adjusted_utility": -1.226875,
+      "status": "proxy_evaluated"
+    },
+    {
+      "case_count": 24,
+      "estimated_latency_ms": 114.565,
+      "estimated_token_cost": 351.125,
+      "expected_success_proxy": 0.483333,
+      "false_positive_influence_proxy": 0.53,
+      "mode": "full_episode_trace",
+      "notes": "offline deterministic proxy; no LLM or network calls",
+      "risk_adjusted_utility": -0.726667,
+      "status": "proxy_evaluated"
+    }
+  ]
+}

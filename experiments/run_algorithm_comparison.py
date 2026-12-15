@@ -341,8 +341,15 @@ def parse_seeds(raw: str | Sequence[int] | None) -> list[int]:
     return seeds or list(DEFAULT_SEEDS)
 
 
+METHOD_CONFIG_OBJECT_KEYS = ("policy_parameters", "reward_parameters")
+
+
 def load_json_config(path: str | Path | None) -> dict[str, Any]:
-    """Load one JSON config; ``None`` means "no config", a missing file is an error."""
+    """Load one JSON config object; ``None`` means "no config", a missing file is an error.
+
+    A file that is not valid JSON, or whose top level is not an object, is an error too: it
+    used to be read as ``{}``, and the step then ran on built-in defaults with exit code 0.
+    """
 
     if path is None:
         return {}
@@ -352,8 +359,26 @@ def load_json_config(path: str | Path | None) -> dict[str, Any]:
             f"config file not found: {config_path.resolve()} (working directory: {Path.cwd()}); "
             "pass an existing path or run from the repository root"
         )
-    payload = json.loads(config_path.read_text(encoding="utf-8"))
-    return payload if isinstance(payload, dict) else {}
+    try:
+        payload = json.loads(config_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"config file is not valid JSON: {config_path.resolve()}: {exc}") from exc
+    if not isinstance(payload, dict):
+        raise ValueError(f"config file is not a JSON object: {config_path.resolve()}")
+    return payload
+
+
+def _check_method_config(path: Path, config: Mapping[str, Any]) -> None:
+    """A method config names its own method (the file stem) and carries its two parameter objects."""
+    name = config.get("method_name")
+    if name != path.stem:
+        raise ValueError(
+            f"method config {path.resolve()} has method_name {name!r}, expected {path.stem!r} "
+            "(the file name); two files for one method are not allowed"
+        )
+    for key in METHOD_CONFIG_OBJECT_KEYS:
+        if not isinstance(config.get(key), dict):
+            raise ValueError(f"method config {path.resolve()} has no {key!r} object")
 
 
 def load_method_configs(config_dir: str | Path) -> dict[str, dict[str, Any]]:
@@ -369,8 +394,8 @@ def load_method_configs(config_dir: str | Path) -> dict[str, dict[str, Any]]:
     configs: dict[str, dict[str, Any]] = {}
     for path in paths:
         config = load_json_config(path)
-        method = str(config.get("method_name") or path.stem)
-        configs[method] = config
+        _check_method_config(path, config)
+        configs[path.stem] = config
     if "reward_default" in configs:
         default_config = configs["reward_default"]
         for method in ("lexical_only", "static_hybrid", "static_hybrid_with_abstention"):
@@ -381,12 +406,13 @@ def load_method_configs(config_dir: str | Path) -> dict[str, dict[str, Any]]:
 def require_method_configs(
     configs: Mapping[str, Mapping[str, Any]], methods: Sequence[str], config_dir: str | Path
 ) -> None:
-    """Raise when a requested method has no config (``oracle_upper_bound`` has none of its own)."""
-    missing = [m for m in methods if m not in configs and m != "oracle_upper_bound"]
+    """Raise when a requested method has no config (``oracle_upper_bound`` runs on ``reward_default``)."""
+    needed = ["reward_default" if m == "oracle_upper_bound" else m for m in methods]
+    missing = [m for m in needed if m not in configs]
     if missing:
         raise FileNotFoundError(
             f"no config for method(s) {', '.join(missing)} in {Path(config_dir).resolve()}; "
-            "expected <method>.json (or reward_default.json for the static baselines)"
+            "expected <method>.json (or reward_default.json for the static baselines and the oracle)"
         )
 
 

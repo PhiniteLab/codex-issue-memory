@@ -155,7 +155,12 @@ def _read_jsonl_if_present(path: Path) -> list[Any]:
 
 
 def load_config(path: str | Path | None) -> dict[str, Any]:
-    """Load the paper config; ``None`` means "no config", a missing file is an error."""
+    """Load the paper config; ``None`` means "no config", a missing file is an error.
+
+    A present file must be a JSON object with a ``method_name`` and a ``thresholds`` object
+    (every ``configs/paper/*.json`` has both). Anything else used to be read as ``{}`` and the
+    step ran on the built-in thresholds with exit code 0.
+    """
 
     if path is None:
         return {}
@@ -165,8 +170,17 @@ def load_config(path: str | Path | None) -> dict[str, Any]:
             f"config file not found: {config_path.resolve()} (working directory: {Path.cwd()}); "
             "pass an existing path or run from the repository root"
         )
-    data = json.loads(config_path.read_text(encoding="utf-8"))
-    return data if isinstance(data, dict) else {}
+    try:
+        data = json.loads(config_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"paper config is not valid JSON: {config_path.resolve()}: {exc}") from exc
+    if not isinstance(data, dict):
+        raise ValueError(f"paper config is not a JSON object: {config_path.resolve()}")
+    if not isinstance(data.get("method_name"), str) or not data["method_name"]:
+        raise ValueError(f"paper config {config_path.resolve()} has no 'method_name'")
+    if not isinstance(data.get("thresholds"), dict):
+        raise ValueError(f"paper config {config_path.resolve()} has no 'thresholds' object")
+    return data
 
 
 def _variant_map(data_dir: Path) -> dict[str, list[str]]:

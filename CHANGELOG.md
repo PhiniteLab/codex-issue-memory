@@ -24,6 +24,8 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - `docs/paper/EVIDENCE.md`: what the published results do and do not show, with the file or test behind each statement, and `tests/test_evidence_claims.py`, which re-checks the numbers on that page against regenerated output
 - `tests/test_benchmark_semantics.py`: pins that `full_rscb_mc` and `risk_sensitive_thompson` are one policy class with two parameter sets, that eight of the ten compared methods ignore the seed, that the one-event lead of `full_rscb_mc` is the trusted-injection bypass, that 7 of the 40 replay events can produce a false positive, and that the server's shadow mode cannot reach the bypass
 - `tests/test_hot_path_timing.py` and `tests/fixtures/live_200_published_counts.json`: five passes over the 40 replay events reproduce every non-timing number of the published live-200 table; `make paper-hot-path` (`experiments/run_hot_path_timing.py`) measures latency anew over that stream and labels the result as a separate, dated measurement, not the paper's number
+- `data/paper_published/reports_paper`: the 42 result files of the arXiv v1 release, byte for byte, so the byte-for-byte claim can be checked against files in this repository; `tests/test_paper_published_files.py` compares them with the sha256 manifest
+- `scripts/check_release.py` and `tests/test_release_check.py`: the release check as a script that also runs locally (see `docs/RELEASING.md`)
 - continuous integration with lint, type check, shell check, tests with a coverage floor, a dependency audit, a package build with metadata check, and a release workflow that runs only for a `v*` tag after those checks pass
 
 ### Changed
@@ -34,12 +36,17 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - the end-to-end MCP reuse harness checks that the server interpreter has the `mcp` package before it starts and reports a server that exited at once, instead of waiting out a timeout
 - `tomli` is a dependency on Python 3.10
 - a missing paper or RL config file or directory is an error that names the path, and so is an RL config directory that lacks the file of a method the algorithm-comparison, bandit, ablation or reward-sensitivity step runs; before, the experiments fell back to built-in defaults (when the config was not found relative to the working directory, 18 of the 42 published result files changed from another directory, with exit code 0: measured once before this change, no test pins the count). From the repository root the outputs are unchanged (`tests/test_paper_config_resolution.py`)
+- a paper or RL config file that is present but is not a config is an error too: a method config must be a JSON object whose `method_name` is its file name and which has `policy_parameters` and `reward_parameters` objects (a second file for one method is refused), a paper config needs `method_name` and `thresholds`, and the oracle row requires `reward_default.json` in every step; before, such a file was read as an empty config and the step ran on built-in defaults with exit code 0 (`tests/test_paper_config_resolution.py`). Nothing is written when the check fails, and the outputs from the repository root are unchanged
+- `docs/paper/EVIDENCE.md`: every number in the prose is the value of a claims-table row (computed by the helper of the test that pins it, where there is one) or is listed as not pinned with its reason; the default config paths are described as relative to the working directory; the one-decision lead is stated as a property of the published event order; `tests/test_evidence_claims.py` checks all of it
+- `docs/paper/REPRODUCIBILITY.md`: states the working directory, the interpreter choice and the Python versions (3.10 and 3.12) on which the byte-for-byte reproduction was checked
+- the release workflow fetches every tag and runs `scripts/check_release.py`: the tag's version must be the first numbered section of `CHANGELOG.md` and `RELEASE_NOTES.md`, the section must not say "never tagged" or carry the Unreleased opening paragraph, and the version must be higher than every other `v*` tag
 - the README subtitle is "Abstention-aware issue memory for Codex", and the documentation says "recorded" or "caller-reported" where it said "verified": the server does not check a fix
 
 ### Fixed
 
 - the release workflow no longer rewrites the notes of a release that already exists
 - documentation: the `false_positive` reward is -2.50 (it was documented as -1.0); the "known learning gaps" list that the code had already closed is replaced; the feature-weight table lists the ranker's actual keys and weights; an unmeasured shadow-mode cost and an unsourced coverage figure are removed; the rollout thresholds are labelled as suggestions
+- the paper `report` and `plots` steps read `reward_sensitivity.json`, the file the pipeline writes, and no longer prefer a leftover `reward_sensitivity_results.json` in the output directory (it changed `PAPER_RESULTS_SUMMARY.md` with exit code 0); the 42 published files are unchanged (`tests/test_paper_report_inputs.py`)
 
 ## 0.2.0 (2026-04-10, never tagged)
 

@@ -24,35 +24,16 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Every existing tag is needed: the check refuses a version that is not
+          # higher than the highest tag already there.
+          fetch-depth: 0
       - uses: actions/setup-python@v7
         with:
           python-version: "3.12"
 
-      - name: Tag must equal the pyproject version and have notes
-        run: |
-          python - <<'PY'
-          import os
-          import re
-          import sys
-          import tomllib
-
-          tag = os.environ["TAG"]
-          version = tomllib.load(open("pyproject.toml", "rb"))["project"]["version"]
-          if tag != f"v{version}":
-              sys.exit(f"Tag {tag} does not match pyproject.toml version {version}")
-
-          escaped = re.escape(version)
-          if not re.search(rf"^## {escaped} ", open("CHANGELOG.md", encoding="utf-8").read(), re.M):
-              sys.exit(f"CHANGELOG.md has no '## {version}' section")
-
-          notes = open("RELEASE_NOTES.md", encoding="utf-8").read()
-          match = re.search(rf"^# Release {escaped}(?: [^\n]*)?\n(.*?)(?=^# |\Z)", notes, re.M | re.S)
-          if not match:
-              sys.exit(f"RELEASE_NOTES.md has no '# Release {version}' section")
-          body = re.sub(r"\n---\s*\Z", "", match.group(1).rstrip()) + "\n"
-          open("release-notes.md", "w", encoding="utf-8").write(body)
-          print(f"Releasing {tag}")
-          PY
+      - name: Check the tag against the version, the notes and the existing tags
+        run: python scripts/check_release.py --tag "$TAG" --notes-out release-notes.md
 
       - name: Refuse to touch a release that already exists
         run: |

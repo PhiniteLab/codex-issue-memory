@@ -1,4 +1,4 @@
-"""A missing paper/RL config must fail loudly, never fall back to built-in defaults.
+"""A missing or malformed paper/RL config must fail loudly, never fall back to built-in defaults.
 
 The default config paths (``configs/rl``, ``configs/paper/default.json``) are
 relative to the working directory. Run from another directory they used to be
@@ -23,6 +23,7 @@ from experiments.run_algorithm_comparison import (
     evaluate_algorithm_comparison,
     load_json_config,
     load_method_configs,
+    require_method_configs,
 )
 from experiments.run_retrieval_eval import load_config
 
@@ -99,9 +100,10 @@ def test_loaders_accept_none_and_reject_missing_paths(tmp_path: Path) -> None:
     assert load_config(None) == {}
 
     existing = tmp_path / "ok.json"
-    existing.write_text(json.dumps({"a": 1}), encoding="utf-8")
-    assert load_json_config(existing) == {"a": 1}
-    assert load_config(existing) == {"a": 1}
+    payload = {"method_name": "ok", "thresholds": {"abstain_score": 0.5}}
+    existing.write_text(json.dumps(payload), encoding="utf-8")
+    assert load_json_config(existing) == payload
+    assert load_config(existing) == payload
 
     with pytest.raises(FileNotFoundError, match="no_such.json"):
         load_json_config(tmp_path / "no_such.json")
@@ -117,7 +119,7 @@ def test_empty_config_dir_is_an_error(tmp_path: Path) -> None:
 
 
 def test_config_dir_without_a_requested_methods_file_is_an_error(tmp_path: Path) -> None:
-    (tmp_path / "reward_default.json").write_text(json.dumps({"method_name": "reward_default"}), encoding="utf-8")
+    shutil.copy(ROOT / "configs" / "rl" / "reward_default.json", tmp_path / "reward_default.json")
 
     with pytest.raises(FileNotFoundError, match="full_rscb_mc"):
         evaluate_algorithm_comparison(SEED_DATA, tmp_path, seeds=[0])
@@ -163,3 +165,127 @@ def test_partial_config_dir_fails_for_bandit_ablation_and_reward_sensitivity(
     assert "no config for method(s)" in proc.stderr and named in proc.stderr, proc.stderr[-800:]
     assert str(scratch) in proc.stderr
     assert not out_dir.exists() or not any(out_dir.iterdir())
+
+
+# --- the content of a config that is present ---------------------------------------------------
+#
+# A file that exists but is not a config (``[]``, ``{}``, an unrelated object, a file named for
+# another method) used to be accepted: the loaders returned ``{}`` and the step ran on the
+# built-in defaults, exit code 0, with different numbers. A method config must be a JSON object
+# that carries its own ``method_name`` (equal to the file stem) and the ``policy_parameters`` and
+# ``reward_parameters`` objects; a paper config must carry ``method_name`` and ``thresholds``.
+
+RL_STEPS = [step for step in CONFIG_STEPS if step[0] in {"algorithm-comparison", "bandit", "reward-sensitivity", "ablation"}]
+PAPER_STEPS = [step for step in CONFIG_STEPS if step[0] in {"retrieval", "paraphrase", "hard-negative", "abstention"}]
+
+BAD_METHOD_CONFIGS = {
+    "empty-list": "[]",
+    "empty-object": "{}",
+    "foreign-object": json.dumps({"note": "not a config"}),
+    "not-json": "{not json",
+    "wrong-method-name": json.dumps({**json.loads((ROOT / "configs/rl/ucb1.json").read_text()), "method_name": "ucb1"}),
+    "no-policy-parameters": json.dumps({"method_name": "full_rscb_mc", "reward_parameters": {}}),
+    "no-reward-parameters": json.dumps({"method_name": "full_rscb_mc", "policy_parameters": {}}),
+    "parameters-not-objects": json.dumps(
+        {"method_name": "full_rscb_mc", "policy_parameters": [], "reward_parameters": "x"}
+    ),
+}
+BAD_PAPER_CONFIGS = {
+    "empty-list": "[]",
+    "empty-object": "{}",
+    "foreign-object": json.dumps({"note": "not a config"}),
+    "not-json": "{not json",
+    "no-method-name": json.dumps({"thresholds": {"abstain_score": 0.5}}),
+    "no-thresholds": json.dumps({"method_name": "default"}),
+    "thresholds-not-an-object": json.dumps({"method_name": "default", "thresholds": []}),
+}
+
+
+def _rl_dir_with(tmp_path: Path, name: str, text: str) -> Path:
+    scratch = tmp_path / "rl"
+    shutil.copytree(ROOT / "configs" / "rl", scratch)
+    (scratch / name).write_text(text, encoding="utf-8")
+    return scratch
+
+
+@pytest.mark.parametrize("case", sorted(BAD_METHOD_CONFIGS))
+def test_loader_rejects_a_present_file_that_is_not_the_methods_config(case: str, tmp_path: Path) -> None:
+    scratch = _rl_dir_with(tmp_path, "full_rscb_mc.json", BAD_METHOD_CONFIGS[case])
+
+    with pytest.raises(ValueError, match="full_rscb_mc.json"):
+        load_method_configs(scratch)
+
+
+def test_loader_rejects_a_second_file_carrying_the_same_method_name(tmp_path: Path) -> None:
+    scratch = _rl_dir_with(tmp_path, "zz_notes.json", (ROOT / "configs/rl/full_rscb_mc.json").read_text())
+
+    with pytest.raises(ValueError, match=r"zz_notes\.json.*full_rscb_mc"):
+        load_method_configs(scratch)
+
+
+def test_committed_configs_pass_the_content_rules() -> None:
+    methods = load_method_configs(ROOT / "configs" / "rl")
+    assert {"full_rscb_mc", "risk_sensitive_thompson", "reward_default"} <= set(methods)
+    for path in sorted((ROOT / "configs" / "paper").glob("*.json")):
+        assert load_config(path)["method_name"] == path.stem
+
+
+@pytest.mark.parametrize("case", sorted(BAD_PAPER_CONFIGS))
+def test_paper_loader_rejects_a_present_file_that_is_not_a_paper_config(case: str, tmp_path: Path) -> None:
+    path = tmp_path / "paper.json"
+    path.write_text(BAD_PAPER_CONFIGS[case], encoding="utf-8")
+
+    with pytest.raises(ValueError, match="paper.json"):
+        load_config(path)
+
+
+@pytest.mark.parametrize("step", RL_STEPS, ids=[step[0] for step in RL_STEPS])
+@pytest.mark.parametrize("case", ["empty-list", "foreign-object", "wrong-method-name"])
+def test_rl_step_with_a_non_config_file_fails_and_writes_nothing(
+    step: tuple[str, ...], case: str, tmp_path: Path
+) -> None:
+    scratch = _rl_dir_with(tmp_path, "full_rscb_mc.json", BAD_METHOD_CONFIGS[case])
+    out_dir = tmp_path / "reports"
+
+    proc = _paper_cli(step, out_dir, ROOT, "--config-dir", str(scratch))
+
+    assert proc.returncode != 0, f"{step[0]} exited 0 on a {case} config:\n{proc.stdout[-500:]}"
+    assert "full_rscb_mc.json" in proc.stderr, proc.stderr[-800:]
+    assert not out_dir.exists() or not any(out_dir.iterdir())
+
+
+@pytest.mark.parametrize("step", RL_STEPS, ids=[step[0] for step in RL_STEPS])
+def test_rl_step_with_a_duplicate_method_name_fails_and_writes_nothing(step: tuple[str, ...], tmp_path: Path) -> None:
+    scratch = _rl_dir_with(tmp_path, "zz_notes.json", (ROOT / "configs/rl/full_rscb_mc.json").read_text())
+    out_dir = tmp_path / "reports"
+
+    proc = _paper_cli(step, out_dir, ROOT, "--config-dir", str(scratch))
+
+    assert proc.returncode != 0, f"{step[0]} exited 0 with two files for one method:\n{proc.stdout[-500:]}"
+    assert "zz_notes.json" in proc.stderr, proc.stderr[-800:]
+    assert not out_dir.exists() or not any(out_dir.iterdir())
+
+
+@pytest.mark.parametrize("step", PAPER_STEPS, ids=[step[0] for step in PAPER_STEPS])
+@pytest.mark.parametrize("case", ["empty-list", "foreign-object", "no-thresholds"])
+def test_paper_step_with_a_non_config_file_fails_and_writes_nothing(
+    step: tuple[str, ...], case: str, tmp_path: Path
+) -> None:
+    bad = tmp_path / "paper.json"
+    bad.write_text(BAD_PAPER_CONFIGS[case], encoding="utf-8")
+    out_dir = tmp_path / "reports"
+
+    proc = _paper_cli(step, out_dir, ROOT, "--config", str(bad))
+
+    assert proc.returncode != 0, f"{step[0]} exited 0 on a {case} config:\n{proc.stdout[-500:]}"
+    assert str(bad) in proc.stderr, proc.stderr[-800:]
+    assert not out_dir.exists() or not any(out_dir.iterdir())
+
+
+def test_the_oracle_row_needs_reward_default_like_the_bandit_step() -> None:
+    configs = {"full_rscb_mc": {"method_name": "full_rscb_mc"}}
+
+    with pytest.raises(FileNotFoundError, match="reward_default"):
+        require_method_configs(configs, ["oracle_upper_bound"], "configs/rl")
+
+    require_method_configs({**configs, "reward_default": {}}, ["oracle_upper_bound"], "configs/rl")

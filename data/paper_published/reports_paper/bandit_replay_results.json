@@ -1,0 +1,530 @@
+{
+  "diagnostics": {
+    "best_cumulative_reward": -5.9,
+    "best_cumulative_reward_policy": "oracle_upper_bound",
+    "full_rscb_mc_fp_rate": 0.0,
+    "full_rscb_mc_oracle_gap": 25.839999999999996,
+    "lowest_false_positive_policy": "risk_sensitive_thompson",
+    "lowest_false_positive_rate": 0.0,
+    "oracle_cumulative_reward_mean": -5.9,
+    "risk_sensitive_thompson_fp_rate": 0.0
+  },
+  "episode_count": 40,
+  "offline_limitation": "Logged-feedback replay is an offline proxy, not a true counterfactual guarantee; policy rewards reuse observed feedback labels unless the log contains action-conditional outcomes.",
+  "policies": [
+    "epsilon_greedy",
+    "ucb1",
+    "thompson",
+    "linucb",
+    "risk_sensitive_thompson",
+    "full_rscb_mc",
+    "oracle_upper_bound"
+  ],
+  "results": [
+    {
+      "abstention_rate": "0.038 [0.025, 0.050]",
+      "average_reward": "-1.245 [-1.275, -1.216]",
+      "cumulative_reward": "-49.818 [-50.990, -48.645]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.175 [0.150, 0.200]",
+      "false_positive_rate": "0.087 [0.075, 0.100]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "epsilon_greedy",
+      "regret_proxy_vs_oracle": "43.918 [42.745, 45.090]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.213 [0.200, 0.225]"
+    },
+    {
+      "abstention_rate": "0.075 [0.075, 0.075]",
+      "average_reward": "-0.897 [-0.897, -0.897]",
+      "cumulative_reward": "-35.865 [-35.865, -35.865]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.050 [0.050, 0.050]",
+      "false_positive_rate": "0.025 [0.025, 0.025]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "ucb1",
+      "regret_proxy_vs_oracle": "29.965 [29.965, 29.965]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.175 [0.175, 0.175]"
+    },
+    {
+      "abstention_rate": "0.212 [0.175, 0.250]",
+      "average_reward": "-1.308 [-1.409, -1.207]",
+      "cumulative_reward": "-52.315 [-56.355, -48.275]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.050 [0.050, 0.050]",
+      "false_positive_rate": "0.025 [0.025, 0.025]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "thompson",
+      "regret_proxy_vs_oracle": "46.415 [42.375, 50.455]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.200 [0.175, 0.225]"
+    },
+    {
+      "abstention_rate": "0.175 [0.175, 0.175]",
+      "average_reward": "-1.919 [-1.919, -1.919]",
+      "cumulative_reward": "-76.775 [-76.775, -76.775]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.200 [0.200, 0.200]",
+      "false_positive_rate": "0.100 [0.100, 0.100]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "linucb",
+      "regret_proxy_vs_oracle": "70.875 [70.875, 70.875]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.150 [0.150, 0.150]"
+    },
+    {
+      "abstention_rate": "0.375 [0.375, 0.375]",
+      "average_reward": "-0.843 [-0.843, -0.843]",
+      "cumulative_reward": "-33.700 [-33.700, -33.700]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.000 [0.000, 0.000]",
+      "false_positive_rate": "0.000 [0.000, 0.000]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "risk_sensitive_thompson",
+      "regret_proxy_vs_oracle": "27.800 [27.800, 27.800]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.225 [0.225, 0.225]"
+    },
+    {
+      "abstention_rate": "0.350 [0.350, 0.350]",
+      "average_reward": "-0.794 [-0.794, -0.794]",
+      "cumulative_reward": "-31.740 [-31.740, -31.740]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.000 [0.000, 0.000]",
+      "false_positive_rate": "0.000 [0.000, 0.000]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "full_rscb_mc",
+      "regret_proxy_vs_oracle": "25.840 [25.840, 25.840]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.250 [0.250, 0.250]"
+    },
+    {
+      "abstention_rate": "0.000 [0.000, 0.000]",
+      "average_reward": "-0.148 [-0.148, -0.148]",
+      "cumulative_reward": "-5.900 [-5.900, -5.900]",
+      "episode_count": 40,
+      "false_positive_adaptation_delta": "0.000 [0.000, 0.000]",
+      "false_positive_rate": "0.000 [0.000, 0.000]",
+      "notes": "mean [95% CI] over deterministic seeds",
+      "policy_name": "oracle_upper_bound",
+      "regret_proxy_vs_oracle": "0.000 [0.000, 0.000]",
+      "seeds": "0,1",
+      "verified_reuse_rate": "0.250 [0.250, 0.250]"
+    }
+  ],
+  "reward_override": "",
+  "rolling_window": 10,
+  "seeds": [
+    0,
+    1
+  ],
+  "summaries": {
+    "epsilon_greedy": {
+      "abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.025,
+        "confidence": 0.95,
+        "mean": 0.037500000000000006,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -1.2161250000000001,
+        "ci_low": -1.27475,
+        "confidence": 0.95,
+        "mean": -1.2454375,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -48.645,
+        "ci_low": -50.99,
+        "confidence": 0.95,
+        "mean": -49.8175,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.2,
+        "ci_low": 0.15,
+        "confidence": 0.95,
+        "mean": 0.175,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.1,
+        "ci_low": 0.075,
+        "confidence": 0.95,
+        "mean": 0.0875,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 45.09,
+        "ci_low": 42.745,
+        "confidence": 0.95,
+        "mean": 43.917500000000004,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.225,
+        "ci_low": 0.2,
+        "confidence": 0.95,
+        "mean": 0.21250000000000002,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "full_rscb_mc": {
+      "abstention_rate": {
+        "ci_high": 0.35,
+        "ci_low": 0.35,
+        "confidence": 0.95,
+        "mean": 0.35,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -0.7935000000000001,
+        "ci_low": -0.7935000000000001,
+        "confidence": 0.95,
+        "mean": -0.7935000000000001,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -31.74,
+        "ci_low": -31.74,
+        "confidence": 0.95,
+        "mean": -31.74,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 25.84,
+        "ci_low": 25.84,
+        "confidence": 0.95,
+        "mean": 25.84,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.25,
+        "ci_low": 0.25,
+        "confidence": 0.95,
+        "mean": 0.25,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "linucb": {
+      "abstention_rate": {
+        "ci_high": 0.175,
+        "ci_low": 0.175,
+        "confidence": 0.95,
+        "mean": 0.175,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -1.919375,
+        "ci_low": -1.919375,
+        "confidence": 0.95,
+        "mean": -1.919375,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -76.775,
+        "ci_low": -76.775,
+        "confidence": 0.95,
+        "mean": -76.775,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.2,
+        "ci_low": 0.2,
+        "confidence": 0.95,
+        "mean": 0.2,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.1,
+        "ci_low": 0.1,
+        "confidence": 0.95,
+        "mean": 0.1,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 70.875,
+        "ci_low": 70.875,
+        "confidence": 0.95,
+        "mean": 70.875,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.15,
+        "ci_low": 0.15,
+        "confidence": 0.95,
+        "mean": 0.15,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "oracle_upper_bound": {
+      "abstention_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -0.14750000000000002,
+        "ci_low": -0.14750000000000002,
+        "confidence": 0.95,
+        "mean": -0.14750000000000002,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -5.9,
+        "ci_low": -5.9,
+        "confidence": 0.95,
+        "mean": -5.9,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.25,
+        "ci_low": 0.25,
+        "confidence": 0.95,
+        "mean": 0.25,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "risk_sensitive_thompson": {
+      "abstention_rate": {
+        "ci_high": 0.375,
+        "ci_low": 0.375,
+        "confidence": 0.95,
+        "mean": 0.375,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -0.8425,
+        "ci_low": -0.8425,
+        "confidence": 0.95,
+        "mean": -0.8425,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -33.7,
+        "ci_low": -33.7,
+        "confidence": 0.95,
+        "mean": -33.7,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "confidence": 0.95,
+        "mean": 0.0,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 27.8,
+        "ci_low": 27.8,
+        "confidence": 0.95,
+        "mean": 27.8,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.225,
+        "ci_low": 0.225,
+        "confidence": 0.95,
+        "mean": 0.225,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "thompson": {
+      "abstention_rate": {
+        "ci_high": 0.25,
+        "ci_low": 0.175,
+        "confidence": 0.95,
+        "mean": 0.2125,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -1.206875,
+        "ci_low": -1.4088749999999999,
+        "confidence": 0.95,
+        "mean": -1.307875,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -48.275,
+        "ci_low": -56.355,
+        "confidence": 0.95,
+        "mean": -52.315,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "confidence": 0.95,
+        "mean": 0.05,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.025,
+        "ci_low": 0.025,
+        "confidence": 0.95,
+        "mean": 0.025,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 50.455,
+        "ci_low": 42.375,
+        "confidence": 0.95,
+        "mean": 46.415,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.225,
+        "ci_low": 0.175,
+        "confidence": 0.95,
+        "mean": 0.2,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    },
+    "ucb1": {
+      "abstention_rate": {
+        "ci_high": 0.075,
+        "ci_low": 0.075,
+        "confidence": 0.95,
+        "mean": 0.075,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "average_reward": {
+        "ci_high": -0.896625,
+        "ci_low": -0.896625,
+        "confidence": 0.95,
+        "mean": -0.896625,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "cumulative_reward": {
+        "ci_high": -35.865,
+        "ci_low": -35.865,
+        "confidence": 0.95,
+        "mean": -35.865,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_adaptation_delta": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "confidence": 0.95,
+        "mean": 0.05,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "false_positive_rate": {
+        "ci_high": 0.025,
+        "ci_low": 0.025,
+        "confidence": 0.95,
+        "mean": 0.025,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 29.965,
+        "ci_low": 29.965,
+        "confidence": 0.95,
+        "mean": 29.965,
+        "n": 2,
+        "n_resamples": 1000
+      },
+      "verified_reuse_rate": {
+        "ci_high": 0.175,
+        "ci_low": 0.175,
+        "confidence": 0.95,
+        "mean": 0.175,
+        "n": 2,
+        "n_resamples": 1000
+      }
+    }
+  }
+}

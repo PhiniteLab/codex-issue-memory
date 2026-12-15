@@ -1,0 +1,82 @@
+{
+  "results": [
+    {
+      "MRR original": 1.0,
+      "MRR paraphrase": 0.840278,
+      "Recall@1 original": 1.0,
+      "Recall@1 paraphrase": 0.78125,
+      "method": "lexical_only",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "deterministic in-memory adapter",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 21.875,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    },
+    {
+      "MRR original": 1.0,
+      "MRR paraphrase": 0.850694,
+      "Recall@1 original": 1.0,
+      "Recall@1 paraphrase": 0.802083,
+      "method": "static_hybrid",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "deterministic in-memory adapter",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 19.791667,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    },
+    {
+      "MRR original": 1.0,
+      "MRR paraphrase": 0.520833,
+      "Recall@1 original": 1.0,
+      "Recall@1 paraphrase": 0.510417,
+      "method": "static_hybrid_with_abstention",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "deterministic in-memory adapter; abstained below cutoff 0.250",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 48.958333,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    },
+    {
+      "MRR original": 1.0,
+      "MRR paraphrase": 0.520833,
+      "Recall@1 original": 1.0,
+      "Recall@1 paraphrase": 0.510417,
+      "method": "full_system",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "deterministic in-memory adapter; abstained below cutoff 0.250",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 48.958333,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    },
+    {
+      "MRR original": 1.0,
+      "MRR paraphrase": 1.0,
+      "Recall@1 original": 1.0,
+      "Recall@1 paraphrase": 1.0,
+      "method": "oracle_upper_bound",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "gold label upper bound",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 0.0,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    },
+    {
+      "MRR original": 0.0,
+      "MRR paraphrase": 0.0,
+      "Recall@1 original": 0.0,
+      "Recall@1 paraphrase": 0.0,
+      "method": "full_rscb_mc",
+      "misleading_paraphrase_false_positive_rate": 0.0,
+      "notes": "RSCB-MC controller over full-system candidates",
+      "original_query_count": 24,
+      "paraphrase_drop_percent": 0.0,
+      "paraphrase_query_count": 96,
+      "status": "applicable"
+    }
+  ]
+}

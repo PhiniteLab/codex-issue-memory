@@ -1,0 +1,155 @@
+variant,metric,status,n,mean,ci_low,ci_high,mean_ci,confidence,n_resamples,notes
+full_rscb_mc,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,average_reward,applicable,2,-0.7935,-0.7935,-0.7935,"-0.794 [-0.794, -0.794]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,cumulative_reward,applicable,2,-31.74,-31.74,-31.74,"-31.740 [-31.740, -31.740]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,regret_proxy_vs_oracle,applicable,2,25.84,25.84,25.84,"25.840 [25.840, 25.840]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,risk_adjusted_utility,applicable,2,-15.7935,-15.7935,-15.7935,"-15.793 [-15.793, -15.793]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,mean_latency_ms,applicable,2,31.0,31.0,31.0,"31.000 [31.000, 31.000]",0.95,1000,full RSCB-MC replay proxy
+full_rscb_mc,mean_token_cost,applicable,2,150.0,150.0,150.0,"150.000 [150.000, 150.000]",0.95,1000,full RSCB-MC replay proxy
+minus_hashed_retrieval,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,average_reward,applicable,2,-0.7935,-0.7935,-0.7935,"-0.794 [-0.794, -0.794]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,cumulative_reward,applicable,2,-31.74,-31.74,-31.74,"-31.740 [-31.740, -31.740]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,regret_proxy_vs_oracle,applicable,2,25.84,25.84,25.84,"25.840 [25.840, 25.840]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,risk_adjusted_utility,applicable,2,-15.7935,-15.7935,-15.7935,"-15.793 [-15.793, -15.793]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,mean_latency_ms,applicable,2,31.0,31.0,31.0,"31.000 [31.000, 31.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_hashed_retrieval,mean_token_cost,applicable,2,150.0,150.0,150.0,"150.000 [150.000, 150.000]",0.95,1000,command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_failure_family_features,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,average_reward,applicable,2,-1.0435,-1.0435,-1.0435,"-1.044 [-1.044, -1.044]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,cumulative_reward,applicable,2,-41.74,-41.74,-41.74,"-41.740 [-41.740, -41.740]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,regret_proxy_vs_oracle,applicable,2,35.84,35.84,35.84,"35.840 [35.840, 35.840]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,risk_adjusted_utility,applicable,2,-13.5935,-13.5935,-13.5935,"-13.594 [-13.594, -13.594]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,mean_latency_ms,applicable,2,26.0,26.0,26.0,"26.000 [26.000, 26.000]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_failure_family_features,mean_token_cost,applicable,2,125.5,125.5,125.5,"125.500 [125.500, 125.500]",0.95,1000,failure-family retrieval and replay features zeroed
+minus_entity_features,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,average_reward,applicable,2,-0.837375,-0.837375,-0.837375,"-0.837 [-0.837, -0.837]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,cumulative_reward,applicable,2,-33.495,-33.495,-33.495,"-33.495 [-33.495, -33.495]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,regret_proxy_vs_oracle,applicable,2,27.595,27.595,27.595,"27.595 [27.595, 27.595]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,risk_adjusted_utility,applicable,2,-15.287375,-15.287375,-15.287375,"-15.287 [-15.287, -15.287]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,mean_latency_ms,applicable,2,29.875,29.875,29.875,"29.875 [29.875, 29.875]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_entity_features,mean_token_cost,applicable,2,144.5,144.5,144.5,"144.500 [144.500, 144.500]",0.95,1000,entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_session_memory,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,session rejection feature zeroed
+minus_session_memory,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,session rejection feature zeroed
+minus_session_memory,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,session rejection feature zeroed
+minus_session_memory,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,session rejection feature zeroed
+minus_session_memory,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,session rejection feature zeroed
+minus_session_memory,average_reward,applicable,2,-0.7935,-0.7935,-0.7935,"-0.794 [-0.794, -0.794]",0.95,1000,session rejection feature zeroed
+minus_session_memory,cumulative_reward,applicable,2,-31.74,-31.74,-31.74,"-31.740 [-31.740, -31.740]",0.95,1000,session rejection feature zeroed
+minus_session_memory,regret_proxy_vs_oracle,applicable,2,25.84,25.84,25.84,"25.840 [25.840, 25.840]",0.95,1000,session rejection feature zeroed
+minus_session_memory,risk_adjusted_utility,applicable,2,-15.7935,-15.7935,-15.7935,"-15.793 [-15.793, -15.793]",0.95,1000,session rejection feature zeroed
+minus_session_memory,mean_latency_ms,applicable,2,31.0,31.0,31.0,"31.000 [31.000, 31.000]",0.95,1000,session rejection feature zeroed
+minus_session_memory,mean_token_cost,applicable,2,150.0,150.0,150.0,"150.000 [150.000, 150.000]",0.95,1000,session rejection feature zeroed
+minus_preference_rules,Recall@1,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,Recall@3,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,MRR,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,false_positive_rate,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,correct_abstention_rate,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,average_reward,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,cumulative_reward,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,regret_proxy_vs_oracle,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,risk_adjusted_utility,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,mean_latency_ms,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_preference_rules,mean_token_cost,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,"not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_abstention,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,false_positive_rate,applicable,2,0.175,0.175,0.175,"0.175 [0.175, 0.175]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,correct_abstention_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,average_reward,applicable,2,-2.195,-2.195,-2.195,"-2.195 [-2.195, -2.195]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,cumulative_reward,applicable,2,-87.8,-87.8,-87.8,"-87.800 [-87.800, -87.800]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,regret_proxy_vs_oracle,applicable,2,81.9,81.9,81.9,"81.900 [81.900, 81.900]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,risk_adjusted_utility,applicable,2,-24.545,-24.545,-24.545,"-24.545 [-24.545, -24.545]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,mean_latency_ms,applicable,2,45.0,45.0,45.0,"45.000 [45.000, 45.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_abstention,mean_token_cost,applicable,2,220.0,220.0,220.0,"220.000 [220.000, 220.000]",0.95,1000,explicit abstention and other non-injection actions removed from the replay action set
+minus_contextual_bandit,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,average_reward,applicable,2,-0.8425,-0.8425,-0.8425,"-0.843 [-0.843, -0.843]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,cumulative_reward,applicable,2,-33.7,-33.7,-33.7,"-33.700 [-33.700, -33.700]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,regret_proxy_vs_oracle,applicable,2,27.8,27.8,27.8,"27.800 [27.800, 27.800]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,risk_adjusted_utility,applicable,2,-15.3425,-15.3425,-15.3425,"-15.342 [-15.342, -15.342]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,mean_latency_ms,applicable,2,30.0,30.0,30.0,"30.000 [30.000, 30.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_contextual_bandit,mean_token_cost,applicable,2,145.0,145.0,145.0,"145.000 [145.000, 145.000]",0.95,1000,uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_false_positive_penalty,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,average_reward,applicable,2,-0.7935,-0.7935,-0.7935,"-0.794 [-0.794, -0.794]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,cumulative_reward,applicable,2,-31.74,-31.74,-31.74,"-31.740 [-31.740, -31.740]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,regret_proxy_vs_oracle,applicable,2,25.84,25.84,25.84,"25.840 [25.840, 25.840]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,risk_adjusted_utility,applicable,2,-15.7935,-15.7935,-15.7935,"-15.793 [-15.793, -15.793]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,mean_latency_ms,applicable,2,31.0,31.0,31.0,"31.000 [31.000, 31.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_false_positive_penalty,mean_token_cost,applicable,2,150.0,150.0,150.0,"150.000 [150.000, 150.000]",0.95,1000,false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_risk_sensitive_objective,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,average_reward,applicable,2,-0.8455,-0.8455,-0.8455,"-0.846 [-0.846, -0.846]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,cumulative_reward,applicable,2,-33.82,-33.82,-33.82,"-33.820 [-33.820, -33.820]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,regret_proxy_vs_oracle,applicable,2,27.92,27.92,27.92,"27.920 [27.920, 27.920]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,risk_adjusted_utility,applicable,2,-14.3955,-14.3955,-14.3955,"-14.396 [-14.396, -14.396]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,mean_latency_ms,applicable,2,28.0,28.0,28.0,"28.000 [28.000, 28.000]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_risk_sensitive_objective,mean_token_cost,applicable,2,135.5,135.5,135.5,"135.500 [135.500, 135.500]",0.95,1000,risk-sensitive false-positive/adoption terms disabled in policy score
+minus_token_cost_penalty,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,average_reward,applicable,2,0.8045,0.8045,0.8045,"0.804 [0.804, 0.804]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,cumulative_reward,applicable,2,32.18,32.18,32.18,"32.180 [32.180, 32.180]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,regret_proxy_vs_oracle,applicable,2,-38.08,-38.08,-38.08,"-38.080 [-38.080, -38.080]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,risk_adjusted_utility,applicable,2,-15.1955,-15.1955,-15.1955,"-15.195 [-15.195, -15.195]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,mean_latency_ms,applicable,2,33.0,33.0,33.0,"33.000 [33.000, 33.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_token_cost_penalty,mean_token_cost,applicable,2,160.0,160.0,160.0,"160.000 [160.000, 160.000]",0.95,1000,token-cost reward and policy cost penalties set to 0
+minus_safe_override,Recall@1,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,Recall@3,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,MRR,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,false_positive_rate,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,correct_abstention_rate,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,average_reward,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,cumulative_reward,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,regret_proxy_vs_oracle,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,risk_adjusted_utility,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,mean_latency_ms,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+minus_safe_override,mean_token_cost,not_applicable,0,not_applicable,not_applicable,not_applicable,not_applicable,0.95,1000,not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+static_hybrid_only,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,static hybrid policy only
+static_hybrid_only,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,static hybrid policy only
+static_hybrid_only,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,static hybrid policy only
+static_hybrid_only,false_positive_rate,applicable,2,0.175,0.175,0.175,"0.175 [0.175, 0.175]",0.95,1000,static hybrid policy only
+static_hybrid_only,correct_abstention_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,static hybrid policy only
+static_hybrid_only,average_reward,applicable,2,-1.77,-1.77,-1.77,"-1.770 [-1.770, -1.770]",0.95,1000,static hybrid policy only
+static_hybrid_only,cumulative_reward,applicable,2,-70.8,-70.8,-70.8,"-70.800 [-70.800, -70.800]",0.95,1000,static hybrid policy only
+static_hybrid_only,regret_proxy_vs_oracle,applicable,2,64.9,64.9,64.9,"64.900 [64.900, 64.900]",0.95,1000,static hybrid policy only
+static_hybrid_only,risk_adjusted_utility,applicable,2,-20.12,-20.12,-20.12,"-20.120 [-20.120, -20.120]",0.95,1000,static hybrid policy only
+static_hybrid_only,mean_latency_ms,applicable,2,20.0,20.0,20.0,"20.000 [20.000, 20.000]",0.95,1000,static hybrid policy only
+static_hybrid_only,mean_token_cost,applicable,2,180.0,180.0,180.0,"180.000 [180.000, 180.000]",0.95,1000,static hybrid policy only
+oracle_upper_bound,Recall@1,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,Recall@3,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,MRR,applicable,2,1.0,1.0,1.0,"1.000 [1.000, 1.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,false_positive_rate,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,correct_abstention_rate,applicable,2,0.05,0.05,0.05,"0.050 [0.050, 0.050]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,average_reward,applicable,2,-0.1475,-0.1475,-0.1475,"-0.148 [-0.148, -0.148]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,cumulative_reward,applicable,2,-5.9,-5.9,-5.9,"-5.900 [-5.900, -5.900]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,regret_proxy_vs_oracle,applicable,2,0.0,0.0,0.0,"0.000 [0.000, 0.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,risk_adjusted_utility,applicable,2,-9.1475,-9.1475,-9.1475,"-9.148 [-9.148, -9.148]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,mean_latency_ms,applicable,2,10.0,10.0,10.0,"10.000 [10.000, 10.000]",0.95,1000,offline oracle upper bound
+oracle_upper_bound,mean_token_cost,applicable,2,90.0,90.0,90.0,"90.000 [90.000, 90.000]",0.95,1000,offline oracle upper bound

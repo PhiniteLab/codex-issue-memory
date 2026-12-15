@@ -63,11 +63,7 @@ ARTIFACT_SPECS: tuple[ArtifactSpec, ...] = (
     ArtifactSpec("algorithm_comparison_results", ("algorithm_comparison_results.json",), "run_algorithm_comparison.py"),
     ArtifactSpec("bandit_replay_results", ("bandit_replay_results.json",), "run_bandit_replay.py"),
     ArtifactSpec("bandit_learning_curve", ("bandit_learning_curve.csv",), "run_bandit_replay.py"),
-    ArtifactSpec(
-        "reward_sensitivity",
-        ("reward_sensitivity_results.json", "reward_sensitivity.json"),
-        "run_reward_sensitivity.py",
-    ),
+    ArtifactSpec("reward_sensitivity", ("reward_sensitivity.json",), "run_reward_sensitivity.py"),
     ArtifactSpec("ablation_results", ("ablation_results.json",), "run_ablation.py"),
     ArtifactSpec("context_budget_results", ("context_budget_results.json",), "run_context_budget_eval.py"),
     ArtifactSpec("agent_eval_results", ("agent_eval_results.json",), optional=True, label="agent dry-run results"),

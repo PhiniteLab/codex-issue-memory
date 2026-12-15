@@ -1,0 +1,3133 @@
+{
+  "ci": [
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": -0.7935,
+      "ci_low": -0.7935,
+      "confidence": 0.95,
+      "mean": -0.7935,
+      "mean_ci": "-0.794 [-0.794, -0.794]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": -31.74,
+      "ci_low": -31.74,
+      "confidence": 0.95,
+      "mean": -31.74,
+      "mean_ci": "-31.740 [-31.740, -31.740]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 25.84,
+      "ci_low": 25.84,
+      "confidence": 0.95,
+      "mean": 25.84,
+      "mean_ci": "25.840 [25.840, 25.840]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": -15.7935,
+      "ci_low": -15.7935,
+      "confidence": 0.95,
+      "mean": -15.7935,
+      "mean_ci": "-15.793 [-15.793, -15.793]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 31.0,
+      "ci_low": 31.0,
+      "confidence": 0.95,
+      "mean": 31.0,
+      "mean_ci": "31.000 [31.000, 31.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 150.0,
+      "ci_low": 150.0,
+      "confidence": 0.95,
+      "mean": 150.0,
+      "mean_ci": "150.000 [150.000, 150.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "full RSCB-MC replay proxy",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": -0.7935,
+      "ci_low": -0.7935,
+      "confidence": 0.95,
+      "mean": -0.7935,
+      "mean_ci": "-0.794 [-0.794, -0.794]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": -31.74,
+      "ci_low": -31.74,
+      "confidence": 0.95,
+      "mean": -31.74,
+      "mean_ci": "-31.740 [-31.740, -31.740]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 25.84,
+      "ci_low": 25.84,
+      "confidence": 0.95,
+      "mean": 25.84,
+      "mean_ci": "25.840 [25.840, 25.840]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": -15.7935,
+      "ci_low": -15.7935,
+      "confidence": 0.95,
+      "mean": -15.7935,
+      "mean_ci": "-15.793 [-15.793, -15.793]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 31.0,
+      "ci_low": 31.0,
+      "confidence": 0.95,
+      "mean": 31.0,
+      "mean_ci": "31.000 [31.000, 31.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 150.0,
+      "ci_low": 150.0,
+      "confidence": 0.95,
+      "mean": 150.0,
+      "mean_ci": "150.000 [150.000, 150.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": -1.0435,
+      "ci_low": -1.0435,
+      "confidence": 0.95,
+      "mean": -1.0435,
+      "mean_ci": "-1.044 [-1.044, -1.044]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": -41.74,
+      "ci_low": -41.74,
+      "confidence": 0.95,
+      "mean": -41.74,
+      "mean_ci": "-41.740 [-41.740, -41.740]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 35.84,
+      "ci_low": 35.84,
+      "confidence": 0.95,
+      "mean": 35.84,
+      "mean_ci": "35.840 [35.840, 35.840]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": -13.5935,
+      "ci_low": -13.5935,
+      "confidence": 0.95,
+      "mean": -13.5935,
+      "mean_ci": "-13.594 [-13.594, -13.594]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 26.0,
+      "ci_low": 26.0,
+      "confidence": 0.95,
+      "mean": 26.0,
+      "mean_ci": "26.000 [26.000, 26.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 125.5,
+      "ci_low": 125.5,
+      "confidence": 0.95,
+      "mean": 125.5,
+      "mean_ci": "125.500 [125.500, 125.500]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": -0.837375,
+      "ci_low": -0.837375,
+      "confidence": 0.95,
+      "mean": -0.837375,
+      "mean_ci": "-0.837 [-0.837, -0.837]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": -33.495,
+      "ci_low": -33.495,
+      "confidence": 0.95,
+      "mean": -33.495,
+      "mean_ci": "-33.495 [-33.495, -33.495]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 27.595,
+      "ci_low": 27.595,
+      "confidence": 0.95,
+      "mean": 27.595,
+      "mean_ci": "27.595 [27.595, 27.595]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": -15.287375,
+      "ci_low": -15.287375,
+      "confidence": 0.95,
+      "mean": -15.287375,
+      "mean_ci": "-15.287 [-15.287, -15.287]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 29.875,
+      "ci_low": 29.875,
+      "confidence": 0.95,
+      "mean": 29.875,
+      "mean_ci": "29.875 [29.875, 29.875]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 144.5,
+      "ci_low": 144.5,
+      "confidence": 0.95,
+      "mean": 144.5,
+      "mean_ci": "144.500 [144.500, 144.500]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": -0.7935,
+      "ci_low": -0.7935,
+      "confidence": 0.95,
+      "mean": -0.7935,
+      "mean_ci": "-0.794 [-0.794, -0.794]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": -31.74,
+      "ci_low": -31.74,
+      "confidence": 0.95,
+      "mean": -31.74,
+      "mean_ci": "-31.740 [-31.740, -31.740]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 25.84,
+      "ci_low": 25.84,
+      "confidence": 0.95,
+      "mean": 25.84,
+      "mean_ci": "25.840 [25.840, 25.840]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": -15.7935,
+      "ci_low": -15.7935,
+      "confidence": 0.95,
+      "mean": -15.7935,
+      "mean_ci": "-15.793 [-15.793, -15.793]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 31.0,
+      "ci_low": 31.0,
+      "confidence": 0.95,
+      "mean": 31.0,
+      "mean_ci": "31.000 [31.000, 31.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": 150.0,
+      "ci_low": 150.0,
+      "confidence": 0.95,
+      "mean": 150.0,
+      "mean_ci": "150.000 [150.000, 150.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "session rejection feature zeroed",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "Recall@1",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "Recall@3",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "MRR",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "false_positive_rate",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "correct_abstention_rate",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "average_reward",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "cumulative_reward",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "risk_adjusted_utility",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "mean_latency_ms",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "mean_token_cost",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 0.175,
+      "ci_low": 0.175,
+      "confidence": 0.95,
+      "mean": 0.175,
+      "mean_ci": "0.175 [0.175, 0.175]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": -2.195,
+      "ci_low": -2.195,
+      "confidence": 0.95,
+      "mean": -2.195,
+      "mean_ci": "-2.195 [-2.195, -2.195]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": -87.8,
+      "ci_low": -87.8,
+      "confidence": 0.95,
+      "mean": -87.8,
+      "mean_ci": "-87.800 [-87.800, -87.800]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 81.9,
+      "ci_low": 81.9,
+      "confidence": 0.95,
+      "mean": 81.9,
+      "mean_ci": "81.900 [81.900, 81.900]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": -24.545,
+      "ci_low": -24.545,
+      "confidence": 0.95,
+      "mean": -24.545,
+      "mean_ci": "-24.545 [-24.545, -24.545]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 45.0,
+      "ci_low": 45.0,
+      "confidence": 0.95,
+      "mean": 45.0,
+      "mean_ci": "45.000 [45.000, 45.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 220.0,
+      "ci_low": 220.0,
+      "confidence": 0.95,
+      "mean": 220.0,
+      "mean_ci": "220.000 [220.000, 220.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": -0.8425,
+      "ci_low": -0.8425,
+      "confidence": 0.95,
+      "mean": -0.8425,
+      "mean_ci": "-0.843 [-0.843, -0.843]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": -33.7,
+      "ci_low": -33.7,
+      "confidence": 0.95,
+      "mean": -33.7,
+      "mean_ci": "-33.700 [-33.700, -33.700]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 27.8,
+      "ci_low": 27.8,
+      "confidence": 0.95,
+      "mean": 27.8,
+      "mean_ci": "27.800 [27.800, 27.800]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": -15.3425,
+      "ci_low": -15.3425,
+      "confidence": 0.95,
+      "mean": -15.3425,
+      "mean_ci": "-15.342 [-15.342, -15.342]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 30.0,
+      "ci_low": 30.0,
+      "confidence": 0.95,
+      "mean": 30.0,
+      "mean_ci": "30.000 [30.000, 30.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 145.0,
+      "ci_low": 145.0,
+      "confidence": 0.95,
+      "mean": 145.0,
+      "mean_ci": "145.000 [145.000, 145.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": -0.7935,
+      "ci_low": -0.7935,
+      "confidence": 0.95,
+      "mean": -0.7935,
+      "mean_ci": "-0.794 [-0.794, -0.794]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": -31.74,
+      "ci_low": -31.74,
+      "confidence": 0.95,
+      "mean": -31.74,
+      "mean_ci": "-31.740 [-31.740, -31.740]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 25.84,
+      "ci_low": 25.84,
+      "confidence": 0.95,
+      "mean": 25.84,
+      "mean_ci": "25.840 [25.840, 25.840]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": -15.7935,
+      "ci_low": -15.7935,
+      "confidence": 0.95,
+      "mean": -15.7935,
+      "mean_ci": "-15.793 [-15.793, -15.793]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 31.0,
+      "ci_low": 31.0,
+      "confidence": 0.95,
+      "mean": 31.0,
+      "mean_ci": "31.000 [31.000, 31.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 150.0,
+      "ci_low": 150.0,
+      "confidence": 0.95,
+      "mean": 150.0,
+      "mean_ci": "150.000 [150.000, 150.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": -0.8455,
+      "ci_low": -0.8455,
+      "confidence": 0.95,
+      "mean": -0.8455,
+      "mean_ci": "-0.846 [-0.846, -0.846]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": -33.82,
+      "ci_low": -33.82,
+      "confidence": 0.95,
+      "mean": -33.82,
+      "mean_ci": "-33.820 [-33.820, -33.820]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 27.92,
+      "ci_low": 27.92,
+      "confidence": 0.95,
+      "mean": 27.92,
+      "mean_ci": "27.920 [27.920, 27.920]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": -14.3955,
+      "ci_low": -14.3955,
+      "confidence": 0.95,
+      "mean": -14.3955,
+      "mean_ci": "-14.396 [-14.396, -14.396]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 28.0,
+      "ci_low": 28.0,
+      "confidence": 0.95,
+      "mean": 28.0,
+      "mean_ci": "28.000 [28.000, 28.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 135.5,
+      "ci_low": 135.5,
+      "confidence": 0.95,
+      "mean": 135.5,
+      "mean_ci": "135.500 [135.500, 135.500]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 0.8045,
+      "ci_low": 0.8045,
+      "confidence": 0.95,
+      "mean": 0.8045,
+      "mean_ci": "0.804 [0.804, 0.804]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 32.18,
+      "ci_low": 32.18,
+      "confidence": 0.95,
+      "mean": 32.18,
+      "mean_ci": "32.180 [32.180, 32.180]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": -38.08,
+      "ci_low": -38.08,
+      "confidence": 0.95,
+      "mean": -38.08,
+      "mean_ci": "-38.080 [-38.080, -38.080]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": -15.1955,
+      "ci_low": -15.1955,
+      "confidence": 0.95,
+      "mean": -15.1955,
+      "mean_ci": "-15.195 [-15.195, -15.195]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 33.0,
+      "ci_low": 33.0,
+      "confidence": 0.95,
+      "mean": 33.0,
+      "mean_ci": "33.000 [33.000, 33.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": 160.0,
+      "ci_low": 160.0,
+      "confidence": 0.95,
+      "mean": 160.0,
+      "mean_ci": "160.000 [160.000, 160.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "Recall@1",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "Recall@3",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "MRR",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "false_positive_rate",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "correct_abstention_rate",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "average_reward",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "cumulative_reward",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "risk_adjusted_utility",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "mean_latency_ms",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": "not_applicable",
+      "ci_low": "not_applicable",
+      "confidence": 0.95,
+      "mean": "not_applicable",
+      "mean_ci": "not_applicable",
+      "metric": "mean_token_cost",
+      "n": 0,
+      "n_resamples": 1000,
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 0.175,
+      "ci_low": 0.175,
+      "confidence": 0.95,
+      "mean": 0.175,
+      "mean_ci": "0.175 [0.175, 0.175]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": -1.77,
+      "ci_low": -1.77,
+      "confidence": 0.95,
+      "mean": -1.77,
+      "mean_ci": "-1.770 [-1.770, -1.770]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": -70.8,
+      "ci_low": -70.8,
+      "confidence": 0.95,
+      "mean": -70.8,
+      "mean_ci": "-70.800 [-70.800, -70.800]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 64.9,
+      "ci_low": 64.9,
+      "confidence": 0.95,
+      "mean": 64.9,
+      "mean_ci": "64.900 [64.900, 64.900]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": -20.12,
+      "ci_low": -20.12,
+      "confidence": 0.95,
+      "mean": -20.12,
+      "mean_ci": "-20.120 [-20.120, -20.120]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 20.0,
+      "ci_low": 20.0,
+      "confidence": 0.95,
+      "mean": 20.0,
+      "mean_ci": "20.000 [20.000, 20.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 180.0,
+      "ci_low": 180.0,
+      "confidence": 0.95,
+      "mean": 180.0,
+      "mean_ci": "180.000 [180.000, 180.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "static hybrid policy only",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@1",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "Recall@3",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 1.0,
+      "ci_low": 1.0,
+      "confidence": 0.95,
+      "mean": 1.0,
+      "mean_ci": "1.000 [1.000, 1.000]",
+      "metric": "MRR",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "false_positive_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 0.05,
+      "ci_low": 0.05,
+      "confidence": 0.95,
+      "mean": 0.05,
+      "mean_ci": "0.050 [0.050, 0.050]",
+      "metric": "correct_abstention_rate",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": -0.1475,
+      "ci_low": -0.1475,
+      "confidence": 0.95,
+      "mean": -0.1475,
+      "mean_ci": "-0.148 [-0.148, -0.148]",
+      "metric": "average_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": -5.9,
+      "ci_low": -5.9,
+      "confidence": 0.95,
+      "mean": -5.9,
+      "mean_ci": "-5.900 [-5.900, -5.900]",
+      "metric": "cumulative_reward",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 0.0,
+      "ci_low": 0.0,
+      "confidence": 0.95,
+      "mean": 0.0,
+      "mean_ci": "0.000 [0.000, 0.000]",
+      "metric": "regret_proxy_vs_oracle",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": -9.1475,
+      "ci_low": -9.1475,
+      "confidence": 0.95,
+      "mean": -9.1475,
+      "mean_ci": "-9.148 [-9.148, -9.148]",
+      "metric": "risk_adjusted_utility",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 10.0,
+      "ci_low": 10.0,
+      "confidence": 0.95,
+      "mean": 10.0,
+      "mean_ci": "10.000 [10.000, 10.000]",
+      "metric": "mean_latency_ms",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    },
+    {
+      "ci_high": 90.0,
+      "ci_low": 90.0,
+      "confidence": 0.95,
+      "mean": 90.0,
+      "mean_ci": "90.000 [90.000, 90.000]",
+      "metric": "mean_token_cost",
+      "n": 2,
+      "n_resamples": 1000,
+      "notes": "offline oracle upper bound",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    }
+  ],
+  "diagnostics": {
+    "full_rscb_mc_cumulative_reward": -31.74,
+    "full_rscb_mc_oracle_regret_proxy": 25.84,
+    "full_rscb_mc_present": true,
+    "not_applicable_variants": [
+      "minus_preference_rules",
+      "minus_safe_override"
+    ],
+    "oracle_upper_bound_cumulative_reward": -5.9,
+    "oracle_upper_bound_present": true,
+    "static_hybrid_only_cumulative_reward": -70.8
+  },
+  "episode_count": 40,
+  "offline_limitation": "Logged-feedback replay is an offline proxy, not a true counterfactual guarantee; policy rewards reuse observed feedback labels unless the log contains action-conditional outcomes.",
+  "query_count": 24,
+  "results": [
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.7935,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -31.74,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 31.0,
+      "mean_token_cost": 150.0,
+      "notes": "full RSCB-MC replay proxy",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 25.84,
+      "risk_adjusted_utility": -15.7935,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "full_rscb_mc"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.7935,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -31.74,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 31.0,
+      "mean_token_cost": 150.0,
+      "notes": "command/path/stack signature context features zeroed and retrieval query signatures suppressed",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 25.84,
+      "risk_adjusted_utility": -15.7935,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_hashed_retrieval"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -1.0435,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -41.74,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 26.0,
+      "mean_token_cost": 125.5,
+      "notes": "failure-family retrieval and replay features zeroed",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 35.84,
+      "risk_adjusted_utility": -13.5935,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_failure_family_features"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.837375,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -33.495,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 29.875,
+      "mean_token_cost": 144.5,
+      "notes": "entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 27.595,
+      "risk_adjusted_utility": -15.287375,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_entity_features"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.7935,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -31.74,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 31.0,
+      "mean_token_cost": 150.0,
+      "notes": "session rejection feature zeroed",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 25.84,
+      "risk_adjusted_utility": -15.7935,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_session_memory"
+    },
+    {
+      "MRR": "not_applicable",
+      "Recall@1": "not_applicable",
+      "Recall@3": "not_applicable",
+      "average_reward": "not_applicable",
+      "correct_abstention_rate": "not_applicable",
+      "cumulative_reward": "not_applicable",
+      "episode_count": 40,
+      "false_positive_rate": "not_applicable",
+      "mean_latency_ms": "not_applicable",
+      "mean_token_cost": "not_applicable",
+      "notes": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": "not_applicable",
+      "risk_adjusted_utility": "not_applicable",
+      "seeds": "0,1",
+      "status": "not_applicable",
+      "variant": "minus_preference_rules"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -2.195,
+      "correct_abstention_rate": 0.0,
+      "cumulative_reward": -87.8,
+      "episode_count": 40,
+      "false_positive_rate": 0.175,
+      "mean_latency_ms": 45.0,
+      "mean_token_cost": 220.0,
+      "notes": "explicit abstention and other non-injection actions removed from the replay action set",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 81.9,
+      "risk_adjusted_utility": -24.545,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_abstention"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.8425,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -33.7,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 30.0,
+      "mean_token_cost": 145.0,
+      "notes": "uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 27.8,
+      "risk_adjusted_utility": -15.3425,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_contextual_bandit"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.7935,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -31.74,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 31.0,
+      "mean_token_cost": 150.0,
+      "notes": "false-positive reward penalty gamma set to 0 in the ablation reward proxy",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 25.84,
+      "risk_adjusted_utility": -15.7935,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_false_positive_penalty"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.8455,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -33.82,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 28.0,
+      "mean_token_cost": 135.5,
+      "notes": "risk-sensitive false-positive/adoption terms disabled in policy score",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 27.92,
+      "risk_adjusted_utility": -14.3955,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_risk_sensitive_objective"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": 0.8045,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": 32.18,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 33.0,
+      "mean_token_cost": 160.0,
+      "notes": "token-cost reward and policy cost penalties set to 0",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": -38.08,
+      "risk_adjusted_utility": -15.1955,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "minus_token_cost_penalty"
+    },
+    {
+      "MRR": "not_applicable",
+      "Recall@1": "not_applicable",
+      "Recall@3": "not_applicable",
+      "average_reward": "not_applicable",
+      "correct_abstention_rate": "not_applicable",
+      "cumulative_reward": "not_applicable",
+      "episode_count": 40,
+      "false_positive_rate": "not_applicable",
+      "mean_latency_ms": "not_applicable",
+      "mean_token_cost": "not_applicable",
+      "notes": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": "not_applicable",
+      "risk_adjusted_utility": "not_applicable",
+      "seeds": "0,1",
+      "status": "not_applicable",
+      "variant": "minus_safe_override"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -1.77,
+      "correct_abstention_rate": 0.0,
+      "cumulative_reward": -70.8,
+      "episode_count": 40,
+      "false_positive_rate": 0.175,
+      "mean_latency_ms": 20.0,
+      "mean_token_cost": 180.0,
+      "notes": "static hybrid policy only",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 64.9,
+      "risk_adjusted_utility": -20.12,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "static_hybrid_only"
+    },
+    {
+      "MRR": 1.0,
+      "Recall@1": 1.0,
+      "Recall@3": 1.0,
+      "average_reward": -0.1475,
+      "correct_abstention_rate": 0.05,
+      "cumulative_reward": -5.9,
+      "episode_count": 40,
+      "false_positive_rate": 0.0,
+      "mean_latency_ms": 10.0,
+      "mean_token_cost": 90.0,
+      "notes": "offline oracle upper bound",
+      "query_count": 24,
+      "regret_proxy_vs_oracle": 0.0,
+      "risk_adjusted_utility": -9.1475,
+      "seeds": "0,1",
+      "status": "applicable",
+      "variant": "oracle_upper_bound"
+    }
+  ],
+  "seeds": [
+    0,
+    1
+  ],
+  "summaries": {
+    "full_rscb_mc": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.7935000000000001,
+        "ci_low": -0.7935000000000001,
+        "mean": -0.7935000000000001,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -31.740000000000002,
+        "ci_low": -31.740000000000002,
+        "mean": -31.740000000000002,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 31.0,
+        "ci_low": 31.0,
+        "mean": 31.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 150.0,
+        "ci_low": 150.0,
+        "mean": 150.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 25.84,
+        "ci_low": 25.84,
+        "mean": 25.84,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.7935,
+        "ci_low": -15.7935,
+        "mean": -15.7935,
+        "n": 2.0
+      }
+    },
+    "minus_abstention": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -2.1950000000000003,
+        "ci_low": -2.1950000000000003,
+        "mean": -2.1950000000000003,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -87.80000000000001,
+        "ci_low": -87.80000000000001,
+        "mean": -87.80000000000001,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.175,
+        "ci_low": 0.175,
+        "mean": 0.175,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 45.0,
+        "ci_low": 45.0,
+        "mean": 45.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 220.0,
+        "ci_low": 220.0,
+        "mean": 220.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 81.9,
+        "ci_low": 81.9,
+        "mean": 81.9,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -24.545,
+        "ci_low": -24.545,
+        "mean": -24.545,
+        "n": 2.0
+      }
+    },
+    "minus_contextual_bandit": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.8425,
+        "ci_low": -0.8425,
+        "mean": -0.8425,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -33.7,
+        "ci_low": -33.7,
+        "mean": -33.7,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 30.0,
+        "ci_low": 30.0,
+        "mean": 30.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 145.0,
+        "ci_low": 145.0,
+        "mean": 145.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 27.8,
+        "ci_low": 27.8,
+        "mean": 27.8,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.3425,
+        "ci_low": -15.3425,
+        "mean": -15.3425,
+        "n": 2.0
+      }
+    },
+    "minus_entity_features": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.8373750000000001,
+        "ci_low": -0.8373750000000001,
+        "mean": -0.8373750000000001,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -33.495000000000005,
+        "ci_low": -33.495000000000005,
+        "mean": -33.495000000000005,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 29.875,
+        "ci_low": 29.875,
+        "mean": 29.875,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 144.5,
+        "ci_low": 144.5,
+        "mean": 144.5,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 27.595000000000002,
+        "ci_low": 27.595000000000002,
+        "mean": 27.595000000000002,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.287375,
+        "ci_low": -15.287375,
+        "mean": -15.287375,
+        "n": 2.0
+      }
+    },
+    "minus_failure_family_features": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -1.0435,
+        "ci_low": -1.0435,
+        "mean": -1.0435,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -41.74,
+        "ci_low": -41.74,
+        "mean": -41.74,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 26.0,
+        "ci_low": 26.0,
+        "mean": 26.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 125.5,
+        "ci_low": 125.5,
+        "mean": 125.5,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 35.84,
+        "ci_low": 35.84,
+        "mean": 35.84,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -13.5935,
+        "ci_low": -13.5935,
+        "mean": -13.5935,
+        "n": 2.0
+      }
+    },
+    "minus_false_positive_penalty": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.7935000000000001,
+        "ci_low": -0.7935000000000001,
+        "mean": -0.7935000000000001,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -31.740000000000002,
+        "ci_low": -31.740000000000002,
+        "mean": -31.740000000000002,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 31.0,
+        "ci_low": 31.0,
+        "mean": 31.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 150.0,
+        "ci_low": 150.0,
+        "mean": 150.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 25.84,
+        "ci_low": 25.84,
+        "mean": 25.84,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.7935,
+        "ci_low": -15.7935,
+        "mean": -15.7935,
+        "n": 2.0
+      }
+    },
+    "minus_hashed_retrieval": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.7935000000000001,
+        "ci_low": -0.7935000000000001,
+        "mean": -0.7935000000000001,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -31.740000000000002,
+        "ci_low": -31.740000000000002,
+        "mean": -31.740000000000002,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 31.0,
+        "ci_low": 31.0,
+        "mean": 31.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 150.0,
+        "ci_low": 150.0,
+        "mean": 150.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 25.84,
+        "ci_low": 25.84,
+        "mean": 25.84,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.7935,
+        "ci_low": -15.7935,
+        "mean": -15.7935,
+        "n": 2.0
+      }
+    },
+    "minus_preference_rules": {},
+    "minus_risk_sensitive_objective": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.8455,
+        "ci_low": -0.8455,
+        "mean": -0.8455,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -33.82,
+        "ci_low": -33.82,
+        "mean": -33.82,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 28.0,
+        "ci_low": 28.0,
+        "mean": 28.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 135.5,
+        "ci_low": 135.5,
+        "mean": 135.5,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 27.919999999999998,
+        "ci_low": 27.919999999999998,
+        "mean": 27.919999999999998,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -14.3955,
+        "ci_low": -14.3955,
+        "mean": -14.3955,
+        "n": 2.0
+      }
+    },
+    "minus_safe_override": {},
+    "minus_session_memory": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.7935000000000001,
+        "ci_low": -0.7935000000000001,
+        "mean": -0.7935000000000001,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -31.740000000000002,
+        "ci_low": -31.740000000000002,
+        "mean": -31.740000000000002,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 31.0,
+        "ci_low": 31.0,
+        "mean": 31.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 150.0,
+        "ci_low": 150.0,
+        "mean": 150.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 25.84,
+        "ci_low": 25.84,
+        "mean": 25.84,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.7935,
+        "ci_low": -15.7935,
+        "mean": -15.7935,
+        "n": 2.0
+      }
+    },
+    "minus_token_cost_penalty": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": 0.8045,
+        "ci_low": 0.8045,
+        "mean": 0.8045,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": 32.18,
+        "ci_low": 32.18,
+        "mean": 32.18,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 33.0,
+        "ci_low": 33.0,
+        "mean": 33.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 160.0,
+        "ci_low": 160.0,
+        "mean": 160.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": -38.08,
+        "ci_low": -38.08,
+        "mean": -38.08,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -15.1955,
+        "ci_low": -15.1955,
+        "mean": -15.1955,
+        "n": 2.0
+      }
+    },
+    "oracle_upper_bound": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -0.14750000000000002,
+        "ci_low": -0.14750000000000002,
+        "mean": -0.14750000000000002,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.05,
+        "ci_low": 0.05,
+        "mean": 0.05,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -5.900000000000001,
+        "ci_low": -5.900000000000001,
+        "mean": -5.900000000000001,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 10.0,
+        "ci_low": 10.0,
+        "mean": 10.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 90.0,
+        "ci_low": 90.0,
+        "mean": 90.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -9.1475,
+        "ci_low": -9.1475,
+        "mean": -9.1475,
+        "n": 2.0
+      }
+    },
+    "static_hybrid_only": {
+      "MRR": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@1": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "Recall@3": {
+        "ci_high": 1.0,
+        "ci_low": 1.0,
+        "mean": 1.0,
+        "n": 2.0
+      },
+      "average_reward": {
+        "ci_high": -1.77,
+        "ci_low": -1.77,
+        "mean": -1.77,
+        "n": 2.0
+      },
+      "correct_abstention_rate": {
+        "ci_high": 0.0,
+        "ci_low": 0.0,
+        "mean": 0.0,
+        "n": 2.0
+      },
+      "cumulative_reward": {
+        "ci_high": -70.8,
+        "ci_low": -70.8,
+        "mean": -70.8,
+        "n": 2.0
+      },
+      "false_positive_rate": {
+        "ci_high": 0.175,
+        "ci_low": 0.175,
+        "mean": 0.175,
+        "n": 2.0
+      },
+      "mean_latency_ms": {
+        "ci_high": 20.0,
+        "ci_low": 20.0,
+        "mean": 20.0,
+        "n": 2.0
+      },
+      "mean_token_cost": {
+        "ci_high": 180.0,
+        "ci_low": 180.0,
+        "mean": 180.0,
+        "n": 2.0
+      },
+      "regret_proxy_vs_oracle": {
+        "ci_high": 64.89999999999999,
+        "ci_low": 64.89999999999999,
+        "mean": 64.89999999999999,
+        "n": 2.0
+      },
+      "risk_adjusted_utility": {
+        "ci_high": -20.12,
+        "ci_low": -20.12,
+        "mean": -20.12,
+        "n": 2.0
+      }
+    }
+  },
+  "unsupported": {
+    "minus_preference_rules": "not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component.",
+    "minus_safe_override": "not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions."
+  },
+  "variants": [
+    "full_rscb_mc",
+    "minus_hashed_retrieval",
+    "minus_failure_family_features",
+    "minus_entity_features",
+    "minus_session_memory",
+    "minus_preference_rules",
+    "minus_abstention",
+    "minus_contextual_bandit",
+    "minus_false_positive_penalty",
+    "minus_risk_sensitive_objective",
+    "minus_token_cost_penalty",
+    "minus_safe_override",
+    "static_hybrid_only",
+    "oracle_upper_bound"
+  ]
+}

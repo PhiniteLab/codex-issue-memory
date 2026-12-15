@@ -1,0 +1,15 @@
+variant,status,Recall@1,Recall@3,MRR,false_positive_rate,correct_abstention_rate,average_reward,cumulative_reward,regret_proxy_vs_oracle,risk_adjusted_utility,mean_latency_ms,mean_token_cost,episode_count,query_count,seeds,notes
+full_rscb_mc,applicable,1.0,1.0,1.0,0.0,0.05,-0.7935,-31.74,25.84,-15.7935,31.0,150.0,40,24,"0,1",full RSCB-MC replay proxy
+minus_hashed_retrieval,applicable,1.0,1.0,1.0,0.0,0.05,-0.7935,-31.74,25.84,-15.7935,31.0,150.0,40,24,"0,1",command/path/stack signature context features zeroed and retrieval query signatures suppressed
+minus_failure_family_features,applicable,1.0,1.0,1.0,0.0,0.05,-1.0435,-41.74,35.84,-13.5935,26.0,125.5,40,24,"0,1",failure-family retrieval and replay features zeroed
+minus_entity_features,applicable,1.0,1.0,1.0,0.0,0.05,-0.837375,-33.495,27.595,-15.287375,29.875,144.5,40,24,"0,1",entity-match replay feature zeroed; Stage 08 lexical retrieval has no separate entity channel
+minus_session_memory,applicable,1.0,1.0,1.0,0.0,0.05,-0.7935,-31.74,25.84,-15.7935,31.0,150.0,40,24,"0,1",session rejection feature zeroed
+minus_preference_rules,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,40,24,"0,1","not_applicable: Stage 10/11 replay and Stage 08 retrieval files do not contain preference-rule overlays, so removing them would not measure an implemented component."
+minus_abstention,applicable,1.0,1.0,1.0,0.175,0.0,-2.195,-87.8,81.9,-24.545,45.0,220.0,40,24,"0,1",explicit abstention and other non-injection actions removed from the replay action set
+minus_contextual_bandit,applicable,1.0,1.0,1.0,0.0,0.05,-0.8425,-33.7,27.8,-15.3425,30.0,145.0,40,24,"0,1",uses risk-sensitive non-contextual Thompson policy in place of the full RSCB-MC wrapper
+minus_false_positive_penalty,applicable,1.0,1.0,1.0,0.0,0.05,-0.7935,-31.74,25.84,-15.7935,31.0,150.0,40,24,"0,1",false-positive reward penalty gamma set to 0 in the ablation reward proxy
+minus_risk_sensitive_objective,applicable,1.0,1.0,1.0,0.0,0.05,-0.8455,-33.82,27.92,-14.3955,28.0,135.5,40,24,"0,1",risk-sensitive false-positive/adoption terms disabled in policy score
+minus_token_cost_penalty,applicable,1.0,1.0,1.0,0.0,0.05,0.8045,32.18,-38.08,-15.1955,33.0,160.0,40,24,"0,1",token-cost reward and policy cost penalties set to 0
+minus_safe_override,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,not_applicable,40,24,"0,1",not_applicable: the offline RSCB-MC replay policy used by Stage 10/11 does not expose the ranker SafeOverridePolicy state or promotion decisions.
+static_hybrid_only,applicable,1.0,1.0,1.0,0.175,0.0,-1.77,-70.8,64.9,-20.12,20.0,180.0,40,24,"0,1",static hybrid policy only
+oracle_upper_bound,applicable,1.0,1.0,1.0,0.0,0.05,-0.1475,-5.9,0.0,-9.1475,10.0,90.0,40,24,"0,1",offline oracle upper bound

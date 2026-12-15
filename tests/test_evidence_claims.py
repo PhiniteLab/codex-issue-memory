@@ -14,12 +14,24 @@ from the output regenerated here; any other path is read from the repository.
 * ``json[a.b.c]``: a dotted path into a JSON file;
 * ``jsonlen[key]``: the length of the list or object under a top-level key;
 * ``lines``: the number of non-empty lines of a file;
-* ``calc[name]``: a quantity computed here (``upper95_pct(0,n)``,
-  ``identical_seed_rows``, ``events_times_passes``);
+* ``filecount``: the number of files in the directory named by ``source``;
+* ``calc[name]``: a quantity computed here, either from the regenerated output
+  (``upper95_pct(0,n)``, ``identical_seed_rows``, ``seed_sum(method,column)``,
+  ``wrong_abstention_pct``) or by the helper of the test that pins it
+  (``fp_capable_events``, ``policy_values_differing``, ``bypass(key)``,
+  ``live_bypass(key)``, ``reversed(key)``, ``shadow(path)``, ``seed_dependent_methods`` and the like:
+  the same function the pinning test asserts on, so page and test cannot disagree);
 * ``test[name]``: the named test function exists in ``source`` (the value is
   ``present``). This does NOT run the test: it only stops the page from citing a
   test that was renamed or removed. The suite runs the test and asserts its value;
 * ``target[name]``: the Makefile defines the target (the value is ``present``).
+
+Two more checks keep the prose honest. ``test_the_policy_value_table_matches_the_configs``
+reads the table of section 2 and compares every value with the two config files.
+``test_every_number_in_the_prose_has_a_claim`` finds every number in the prose of the
+page: it must be the value of a row of a table, or be listed in ``UNPINNED`` below with
+the reason no check can back it. That test is a necessary condition (a number equal to
+some other row's value passes); the rows themselves are the check.
 
 The result files are regenerated into a temporary directory by the same
 ``issue-memory-paper`` steps as ``make paper-all-smoke`` (only the four steps the
@@ -33,18 +45,24 @@ from __future__ import annotations
 
 import ast
 import csv
+import functools
 import hashlib
 import json
 import os
 import re
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
 import pytest
+import test_benchmark_semantics as semantics
+import test_hot_path_timing as live
 
+from codex_issue_memory.rl.replay import load_replay_events
 from experiments import run_hot_path_timing as timing
+from experiments.run_algorithm_comparison import METHODS, load_method_configs
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = ROOT / "docs" / "paper" / "EVIDENCE.md"
@@ -148,10 +166,56 @@ def _json_value(path: Path, key_path: str) -> Any:
     return node
 
 
+@functools.cache
+def _replay_facts() -> dict[str, float]:
+    """Numbers computed by the helpers of the tests that pin them (replay, live-200, shadow mode)."""
+    events = load_replay_events(COMMITTED_SEED / "feedback_replay.jsonl")
+    configs = load_method_configs(ROOT / "configs" / "rl")
+    facts: dict[str, float] = {}
+    capable = semantics.fp_capable_events(events)
+    facts["fp_capable_events"], facts["fp_incapable_events"] = len(capable), len(events) - len(capable)
+    facts["policy_values_differing"] = len(semantics.constructed_policy_diff(configs))
+    facts["policy_keys_differing"] = len(semantics.raw_policy_key_diff(configs))
+    dependent = semantics.seed_dependent_methods(events, configs)
+    facts["seeds_checked"] = len(semantics.SEEDS_CHECKED)
+    facts["seed_dependent_methods"] = len(dependent)
+    facts["seed_invariant_methods"] = len(METHODS) - len(dependent)
+    facts["methods_count"] = len(METHODS)
+    with tempfile.TemporaryDirectory() as scratch:
+        facts.update({f"bypass({k})": v for k, v in semantics.bypass_facts(events, configs, Path(scratch)).items()})
+    facts.update({f"reversed({k})": v for k, v in semantics.reversed_order_facts(events, configs).items()})
+    reasons = semantics.shadow_reason_counts(events)
+    facts["shadow(score)"] = reasons["risk-sensitive-contextual-score"]
+    facts["shadow(abstention)"] = reasons["contextual-safety-abstention"]
+    facts["shadow(trusted)"] = reasons[semantics.TRUSTED_REASON]
+    live_configs = {m: configs.get(m, configs["reward_default"]) for m in METHODS}
+    with tempfile.TemporaryDirectory() as scratch:
+        facts.update({f"live_bypass({k})": v for k, v in live.live_bypass_facts(events, live_configs, Path(scratch)).items()})
+    facts["live_passes"] = timing.PASSES
+    return facts
+
+
+def _csv_rows(path: Path) -> list[dict[str, str]]:
+    with path.open(newline="", encoding="utf-8") as handle:
+        return list(csv.DictReader(handle))
+
+
 def _calc(name: str, out_dir: Path) -> float:
     upper = re.fullmatch(r"upper95_pct\(0,(\d+)\)", name)
     if upper:  # exact one-sided 95 % upper bound for 0 events in n
         return round(100 * (1 - 0.05 ** (1 / int(upper[1]))), 1)
+    seed_sum = re.fullmatch(r"seed_sum\((\w+),(\w+)\)", name)
+    if seed_sum:  # one column of one method, summed over the seeds of the by-seed file
+        rows = _csv_rows(out_dir / "algorithm_comparison_by_seed.csv")
+        return sum(float(r[seed_sum[2]]) for r in rows if r["method"] == seed_sum[1])
+    if name == "wrong_abstention_pct":
+        rows = [r for r in _csv_rows(out_dir / "abstention_results.csv") if r["method"] == "full_rscb_mc"]
+        assert len(rows) == 1
+        return round(100 * float(rows[0]["wrong_abstention_rate"]), 1)
+    if name in _replay_facts():
+        return _replay_facts()[name]
+    if re.fullmatch(r"(bypass|live_bypass|shadow|reversed)\(\w+\)", name):
+        return _replay_facts()[name]
     if name == "identical_seed_rows":
         with (out_dir / "algorithm_comparison_by_seed.csv").open(newline="", encoding="utf-8") as handle:
             rows = list(csv.DictReader(handle))
@@ -181,6 +245,8 @@ def _check(row: dict[str, str], out_dir: Path) -> None:
             found = _json_value(source, locator[len("json[") : -1])
         elif kind == "jsonlen":
             found = len(_json_value(source, locator[len("jsonlen[") : -1]))
+        elif locator == "filecount":
+            found = len([p for p in source.iterdir() if p.is_file()])
         elif locator == "lines":
             found = len([ln for ln in source.read_text(encoding="utf-8").splitlines() if ln.strip()])
         elif kind == "test":
@@ -231,3 +297,73 @@ def test_regenerated_seed_data_equals_the_committed_data(regenerated: tuple[Path
     for path in sorted(COMMITTED_SEED.iterdir()):
         if path.is_file():
             assert (seed_dir / path.name).read_bytes() == path.read_bytes(), path.name
+
+
+# --- the table of section 2 and the numbers in the prose ---------------------------------------
+
+POLICY_TABLE_HEADER = ("Value", "full_rscb_mc", "risk_sensitive_thompson")
+
+# Numbers in the prose that no row can back, and why. A number may be listed here only with a
+# reason; the test below fails when an entry no longer occurs on the page.
+UNPINNED: dict[str, str] = {
+    "18": "a count measured once on the tree before the config check existed; it can be regenerated from that tree, but no test of this tree runs it",
+    "331.466": "the p95 latency reported in the paper; the script that produced it is not in this repository (section 8 of the page)",
+}
+
+
+def _page_lines() -> list[str]:
+    return PAGE.read_text(encoding="utf-8").splitlines()
+
+
+def _policy_table_rows() -> list[list[str]]:
+    lines = _page_lines()
+    start = next(i for i, line in enumerate(lines) if tuple(_cells(line)) == POLICY_TABLE_HEADER)
+    rows: list[list[str]] = []
+    for line in lines[start + 2 :]:
+        if not line.startswith("|"):
+            break
+        rows.append([cell.replace("`", "") for cell in _cells(line)])
+    return rows
+
+
+def test_the_policy_value_table_matches_the_configs() -> None:
+    configs = load_method_configs(ROOT / "configs" / "rl")
+    rows = _policy_table_rows()
+    assert {row[0] for row in rows} == set(semantics.EXPECTED_POLICY_DIFF) | {"reward gamma"}
+    for key, full, baseline in rows:
+        section, name = ("reward_parameters", "gamma") if key == "reward gamma" else ("policy_parameters", key)
+        found = (
+            configs[semantics.FULL][section][name],
+            configs[semantics.BASELINE][section][name],
+        )
+        assert (float(full), float(baseline)) == pytest.approx(found), f"{key}: page says {full}/{baseline}, configs {found}"
+
+
+NUMBER = re.compile(r"(?<![\w.])\d+(?:\.\d+)?(?![\w])")
+
+
+def _numbers(text: str) -> list[str]:
+    return NUMBER.findall(text)
+
+
+def _prose_numbers() -> list[str]:
+    """Numbers of the prose: not in a table, a heading, a code span, a section reference or an id."""
+    prose = [line for line in _page_lines() if line.strip() and not line.startswith(("|", "#"))]
+    text = re.sub(r"`[^`]*`", "", "\n".join(prose))
+    text = re.sub(r"\b(?:section|sections|Algorithm)s? \d+\b|arXiv:\S+|\([^)]*\.md[^)]*\)", "", text, flags=re.IGNORECASE)
+    return _numbers(text)
+
+
+def _table_values() -> set[float]:
+    values = [row["value"] for row in ROWS] + [cell for row in _policy_table_rows() for cell in row[1:]]
+    return {float(token) for value in values for token in _numbers(value)}
+
+
+def test_every_number_in_the_prose_has_a_claim() -> None:
+    backed = _table_values()
+    prose = _prose_numbers()
+    unbacked = sorted({token for token in prose if float(token) not in backed and token not in UNPINNED})
+    assert not unbacked, f"numbers in the prose that no table row holds: {unbacked}"
+    stale = sorted(token for token in UNPINNED if token not in prose)
+    assert not stale, f"UNPINNED entries that no longer occur on the page: {stale}"
+    assert all(UNPINNED.values()), "every UNPINNED entry needs its reason"

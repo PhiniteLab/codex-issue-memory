@@ -286,7 +286,7 @@ def _load_inputs(results_dir: Path) -> dict[str, Any]:
         "algorithm_comparison_results": [results_dir / "algorithm_comparison_results.json"],
         "bandit_replay_results": [results_dir / "bandit_replay_results.json"],
         "bandit_learning_curve": [results_dir / "bandit_learning_curve.csv"],
-        "reward_sensitivity": [results_dir / "reward_sensitivity_results.json", results_dir / "reward_sensitivity.json"],
+        "reward_sensitivity": [results_dir / "reward_sensitivity.json"],
         "ablation_results": [results_dir / "ablation_results.json"],
         "context_budget_results": [results_dir / "context_budget_results.json"],
     }

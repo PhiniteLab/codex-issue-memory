@@ -46,9 +46,14 @@ comment, and pass each id with `--ignore-vuln`.
 
 1. In `CHANGELOG.md` rename `## Unreleased` to `## X.Y.Z (YYYY-MM-DD)` (the commit
    date of the release commit) and write the same section into `RELEASE_NOTES.md` as
-   `# Release X.Y.Z (YYYY-MM-DD)` above the earlier releases.
+   `# Release X.Y.Z (YYYY-MM-DD)` above the earlier releases. The new section must be
+   the first numbered section of both files. Delete the opening paragraph of the
+   Unreleased section ("Changes since the last published state ... is set when the
+   release is cut"): it is not release text, and the release notes would start with it.
 2. Set `version` in `pyproject.toml`, `.codex-plugin/plugin.json` and `CITATION.cff`
-   to `X.Y.Z`, then run `pip install -e .` and `make ci`.
+   to `X.Y.Z`, then run `pip install -e .` and `make ci`. The version must be higher
+   than every existing `v*` tag, and `python scripts/check_release.py --tag vX.Y.Z`
+   must pass (it is the check the release workflow runs; run it before tagging).
 3. Commit and push to `main`; wait for `ci` to pass.
 4. Tag the commit and push the tag:
 
@@ -58,10 +63,18 @@ comment, and pass each id with `--ignore-vuln`.
    ```
 
 `.github/workflows/release.yml` runs only for a pushed `v*` tag. It runs the CI
-workflow for that commit first, then checks that the tag equals the `pyproject.toml`
-version and that both `CHANGELOG.md` and `RELEASE_NOTES.md` have a section for it.
-It builds and checks the distribution and creates the GitHub release with that
-section as its notes and the sdist and wheel attached.
+workflow for that commit first, then runs `scripts/check_release.py` on a checkout
+with every tag fetched. The script refuses the release unless:
+
+- the tag equals `v` plus the `pyproject.toml` version;
+- that version is the first numbered section of `CHANGELOG.md` and of
+  `RELEASE_NOTES.md` (an older section is never released in its place);
+- the section does not say "never tagged" and its body does not carry the Unreleased
+  opening paragraph;
+- the version is higher than every other existing `v*` tag.
+
+It then builds and checks the distribution and creates the GitHub release with that
+`RELEASE_NOTES.md` section as its notes and the sdist and wheel attached.
 
 The workflow stops with an error when a release for the tag already exists. A
 published release is never rewritten; fix a mistake with a new patch version.

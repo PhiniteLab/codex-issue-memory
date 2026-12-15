@@ -352,10 +352,7 @@ def evaluate_bandit_replay(
         raise FileNotFoundError(f"feedback replay not found: {replay_path}")
     events = load_replay_events(replay_path)
     configs = load_method_configs(config_dir)
-    # The oracle row has no file of its own and runs on reward_default.
-    require_method_configs(
-        configs, ["reward_default" if name == "oracle_upper_bound" else name for name in policy_names], config_dir
-    )
+    require_method_configs(configs, policy_names, config_dir)
     default_config = configs.get("reward_default", {})
     seed_list = [int(seed) for seed in seeds] or list(DEFAULT_SEEDS)
     reward_override = load_reward_override(reward_config_path)
