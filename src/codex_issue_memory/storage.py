@@ -13,7 +13,8 @@ from typing import Any, Iterator
 from uuid import uuid4
 
 from .lifecycle import read_server_lifecycle_status
-from .migrations import MigrationRunner, SchemaState
+from .backup import BackupManager
+from .migrations import MigrationRunner, PreMigrationBackupError, SchemaState
 from .normalization import comma_join, parse_tag_string, tokenize
 from .settings import Settings
 
@@ -101,12 +102,61 @@ class IssueMemoryStore:
 
     def initialize(self) -> None:
         with self.managed_connection() as conn:
+            self._backup_before_pending_migrations(conn)
             self._migration_runner.apply_all(conn)
 
     def migrate(self, *, target_version: int | None = None) -> SchemaState:
         with self.managed_connection() as conn:
+            self._backup_before_pending_migrations(conn, target_version=target_version)
             self._migration_runner.apply_all(conn, target_version=target_version)
             return self._migration_runner.schema_state(conn)
+
+    def _backup_before_pending_migrations(
+        self, conn: sqlite3.Connection, *, target_version: int | None = None
+    ) -> None:
+        """Back up an existing database before a pending migration changes it.
+
+        "Existing" means the file already holds a table other than the
+        ``schema_migrations`` ledger; a newly created database has none and is not
+        backed up. Nothing is backed up when no migration is pending, so a normal
+        restart writes no file. A failed backup aborts the upgrade before any
+        migration runs.
+        """
+        holds_data = conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations' LIMIT 1"
+        ).fetchone()
+        if holds_data is None:
+            return
+        runner = self._migration_runner
+        applied = runner.applied_migrations(conn, create_if_missing=False)
+        applied_versions = {int(row["version"]) for row in applied}
+        pending = [
+            migration.version
+            for migration in runner.list_migrations()
+            if migration.version not in applied_versions
+            and (target_version is None or migration.version <= target_version)
+        ]
+        if not pending:
+            return
+        current = max(applied_versions, default=0)
+        try:
+            backup = BackupManager(self.settings).create_backup()
+        except Exception as exc:
+            raise PreMigrationBackupError(
+                "Schema upgrade aborted: the pre-migration backup failed, so no "
+                f"migration was applied and the database {self.settings.db_path} is "
+                f"unchanged at schema v{current}. Backup attempted in "
+                f"{self.settings.backup_dir}: {exc!r}. Make that directory writable "
+                "(or set ISSUE_MEMORY_BACKUP_DIR) and start again."
+            ) from exc
+        _logger.warning(
+            "Pre-migration backup of %s (schema v%d, pending migrations %s) written to %s",
+            self.settings.db_path,
+            current,
+            pending,
+            backup.local_path,
+        )
 
     def schema_state(self) -> SchemaState:
         with self.managed_connection() as conn:

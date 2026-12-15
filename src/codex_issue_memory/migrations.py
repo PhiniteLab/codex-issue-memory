@@ -17,6 +17,10 @@ class MigrationError(RuntimeError):
     """Raised when schema migrations are inconsistent or invalid."""
 
 
+class PreMigrationBackupError(MigrationError):
+    """Raised when the backup taken before a schema upgrade fails; no migration ran."""
+
+
 @dataclass(frozen=True, slots=True)
 class MigrationAsset:
     version: int
