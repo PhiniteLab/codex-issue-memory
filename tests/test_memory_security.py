@@ -483,6 +483,9 @@ def test_json_identifiers_are_kept_and_opaque_values_are_not() -> None:
         "NOTE": "aB3dE5fG7hI9jK1lM3nO5pQ7",
         "BUILD_ID": "385d202abcdef0123456789abcdef0123456789a",
         "LABEL": "k9x2m4p7q1w8e3r6t5y0u2i4o",
+        # A lowercase token with separators and long runs is not a readable identifier.
+        "NOTE_B": "tkn-123456789012-zxcvbnmasdfghjklqw",
+        "NOTE_C": "abcdefghijklmnopqrstuvwx-qwertyuiopasdf",
     }
     assert json.loads(sanitize_json_text(json.dumps(opaque))) == {
         key: "[REDACTED]" for key in opaque

@@ -118,7 +118,10 @@ _URL_RE = re.compile(
 _PLAIN_USER_RE = re.compile(r"[a-z][a-z0-9._\-]{0,19}")
 # A readable identifier in a JSON value: lowercase words of letters only or
 # digits only, joined by ``_``, ``-`` or ``.`` (``research_environment_2024``).
-_IDENTIFIER_VALUE_RE = re.compile(r"[a-z]+(?:[_\-.](?:[a-z]+|[0-9]+))+")
+# Each word is word-sized (at most 16 letters, digit runs at most 8), so a
+# random lowercase token with separators (``abcdefghijklmnopqrstuvwx.qwert``)
+# is not mistaken for one.
+_IDENTIFIER_VALUE_RE = re.compile(r"[a-z]{1,16}(?:[_\-.](?:[a-z]{1,16}|[0-9]{1,8}))+")
 _HEX_VALUE_RE = re.compile(r"[0-9a-f]{7,64}")
 # Name words of a JSON key whose hex value is a revision, not a secret.
 _REVISION_WORDS = frozenset({"COMMIT", "SHA", "REV", "REVISION"})
