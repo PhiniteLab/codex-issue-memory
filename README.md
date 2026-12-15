@@ -241,7 +241,6 @@ docs/                               public and contributor documentation
 templates/                          reference snippets and plugin-wrapper examples
 skills/                             bundled reference skill content
 tests/                              regression, lifecycle, diagnostics, and benchmark tests
-reports_lifecycle_investigation/    historical lifecycle debugging notes and test evidence
 .codex-plugin/                      local/custom plugin metadata
 .mcp.json                           wrapper server templates
 ```
