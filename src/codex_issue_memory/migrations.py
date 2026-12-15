@@ -4,6 +4,7 @@ from dataclasses import dataclass, asdict
 from datetime import datetime, timezone
 from hashlib import sha256
 from importlib import resources
+from pathlib import Path
 import re
 import sqlite3
 from typing import Any
@@ -158,3 +159,41 @@ class MigrationRunner:
 def inspect_schema(conn: sqlite3.Connection) -> dict[str, Any]:
     """Convenience helper for callers that only need schema state."""
     return MigrationRunner().schema_state(conn).to_dict()
+
+
+def read_schema_status(db_path: Path) -> dict[str, Any]:
+    """Report the schema version of ``db_path`` without changing anything.
+
+    The file is opened read-only (``mode=ro``); a missing file is reported as
+    ``exists: false`` and is not created. No migration and no backup runs.
+    Without a ``-wal`` file no process holds uncommitted WAL content, so the
+    file is also opened ``immutable=1``: a read-only open of a WAL database
+    would otherwise create ``-wal``/``-shm`` files it cannot remove. With a
+    ``-wal`` file (a process has the database open) the read goes through
+    that process's WAL so it sees every committed migration.
+    """
+    runner = MigrationRunner()
+    available = runner.list_migrations()
+    applied_versions: set[int] = set()
+    exists = db_path.is_file()
+    if exists:
+        query = "mode=ro"
+        if not db_path.with_name(db_path.name + "-wal").exists():
+            query += "&immutable=1"
+        conn = sqlite3.connect(f"{db_path.resolve().as_uri()}?{query}", uri=True)
+        try:
+            conn.row_factory = sqlite3.Row
+            applied = runner.applied_migrations(conn, create_if_missing=False)
+        finally:
+            conn.close()
+        applied_versions = {int(row["version"]) for row in applied}
+    return {
+        "current_version": max(applied_versions, default=0),
+        "latest_available": available[-1].version,
+        "pending": [
+            f"{migration.version:03d}_{migration.name}"
+            for migration in available
+            if migration.version not in applied_versions
+        ],
+        "exists": exists,
+    }

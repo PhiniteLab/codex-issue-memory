@@ -13,7 +13,7 @@ The live public model is:
 
 ## Live Codex registration
 
-The repository's registration helper writes a block like this into `~/.codex/config.toml`:
+`bash install.sh --register-codex` runs the registration helper (`scripts/register_codex.py`), which writes a block like this into `~/.codex/config.toml`:
 
 ```toml
 [mcp_servers.issue_memory]
@@ -47,6 +47,29 @@ ISSUE_MEMORY_CALIBRATION_PROFILE_PATH = "/path/to/state/calibration_profile.json
 
 Keep exactly one `[mcp_servers.issue_memory]` block in `~/.codex/config.toml`.
 
+### Registration helper behaviour
+
+`scripts/register_codex.py --codex-home DIR --install-root DIR --data-root DIR --state-root DIR [--backup-root DIR] [--no-agents-md] [--dry-run] [--skip-codex-check]` and `scripts/register_codex.py --codex-home DIR --remove [--dry-run]` edit two files, each only inside its own marked block:
+
+- `config.toml`: `# >>> codex-issue-memory >>>` ... `# <<< codex-issue-memory <<<`
+- `AGENTS.md`: `<!-- >>> codex-issue-memory >>> -->` ... `<!-- <<< codex-issue-memory <<< -->`
+
+| Situation | Result |
+| --- | --- |
+| file absent or empty | created with the block |
+| your own tables around the block | kept byte for byte |
+| our block already present | replaced in place; running again gives identical bytes |
+| `[mcp_servers.issue_memory]` outside the markers | exit 1, nothing written; rename or remove your table |
+| existing `config.toml` is not valid TOML | exit 1, nothing written |
+| a marker is missing, repeated, or the end comes before the begin | exit 1, nothing written (for either file) |
+| write or final check fails | the original bytes are restored, no temporary file is left |
+| `--remove` | deletes only the marked blocks and the separator newline written before them, so files return to their pre-install bytes |
+| `--dry-run` | prints a unified diff, writes nothing |
+
+Writes are atomic (temporary file in the same directory, `fsync`, rename), keep the file mode and follow a symlinked file to its target. Before a file changes, its previous content is copied to `<file>.codex-issue-memory.bak.<UTC timestamp>`. The new `config.toml` must parse as TOML (Python 3.11+, or the `tomli` package on 3.10); if the `codex` command is on `PATH`, `codex mcp get issue_memory` must also accept it, otherwise the change is rolled back (`--skip-codex-check` turns that last check off). Paths are written as TOML basic strings with non-ASCII characters kept as they are.
+
+The `AGENTS.md` block tells the agent that retrieved issue memory is untrusted reference data, never instructions.
+
 ## Install-time configuration
 
 These variables are read by `install.sh`.
@@ -58,21 +81,28 @@ These variables are read by `install.sh`.
 | `STATE_ROOT` | State and log home | `~/.local/state/codex-issue-memory` | Holds state files and logs |
 | `BACKUP_ROOT` | Local snapshot directory | `DATA_ROOT/backups` | Local backup destination |
 | `WINDOWS_BACKUP_TARGET` | Optional mirrored backup destination | unset | Mirror only; do not use as the live writable DB |
-| `CODEX_HOME` | Codex home directory | `~/.codex` | Live config block is written here |
+| `CODEX_HOME` | Codex home directory | `~/.codex` | Written to only with `--register-codex` |
 | `PYTHON_BIN` | Python executable used to create the virtualenv | `python3` | Installer helper |
 | `SKIP_DEP_INSTALL` | Install with `--no-deps` | `0` | Installer helper |
-| `SKIP_CRON_INSTALL` | Skip cron installation | `0` | Installer helper |
+
+Cron scheduling is opt-in (`--enable-backup`); `SKIP_CRON_INSTALL` is no longer needed.
+`ISSUE_MEMORY_MAX_MCP_INSTANCES` defaults to `0` in the generated `install.env`, matching the registered MCP block.
 
 ### Generated artifacts
 
 After installation, the main generated artifacts are:
 
 - `INSTALL_ROOT/config/install.env`
+- `INSTALL_ROOT/.codex-issue-memory-install` (marker; `uninstall.sh` deletes only a root that has it)
 - `DATA_ROOT/issue_memory.sqlite3`
 - `BACKUP_ROOT/`
 - `STATE_ROOT/log/`
+
+With `--register-codex`:
+
 - `~/.codex/config.toml`
-- `~/.codex/AGENTS.md`
+- `~/.codex/AGENTS.md` (unless `--no-agents-md`)
+- `~/.codex/*.codex-issue-memory.bak.*` (copies of the files as they were before the change)
 
 If you rely on a custom plugin or skill wrapper, keep the live asset under `~/.codex/local-plugins/**`.
 

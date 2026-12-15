@@ -20,8 +20,9 @@ except ImportError:  # Windows: no cross-process migration lock (docs/UPGRADING.
 from .lifecycle import read_server_lifecycle_status
 from .backup import BackupManager
 from .migrations import MigrationRunner, PreMigrationBackupError, SchemaState
-from .normalization import comma_join, parse_tag_string, tokenize
+from .normalization import comma_join, normalize_text, parse_tag_string, tokenize
 from .rl_shadow import RSCB_MC_SHADOW_POLICY_NAME
+from .security import restrict_permissions, sanitize_strings, sanitize_text
 from .settings import Settings
 
 _logger = logging.getLogger(__name__)
@@ -79,9 +80,50 @@ class IssueMemoryStore:
     def from_env(cls) -> "IssueMemoryStore":
         return cls(Settings.from_env())
 
+    def _redact(self, text: Any) -> str:
+        """Redact inline secrets from free text before it is stored."""
+        return sanitize_text(str(text or ""), enabled=self.settings.enable_redaction)
+
+    def _redacted_query_fields(self, profile: Any) -> tuple[str, str, str, str]:
+        """Raw query, normalized query, command and path tokens with secrets removed.
+
+        The normalized text and the token lists are derived from the raw text, so
+        when redaction changes the raw text they are rebuilt from the redacted
+        text, and a token holding any word that only the secret contributed is
+        dropped.
+        """
+        raw = str(getattr(profile, "raw_text", "") or "")
+        normalized = str(getattr(profile, "normalized_text", "") or "")
+        command_tokens = [str(t) for t in getattr(profile, "command_tokens", [])]
+        path_tokens = [str(t) for t in getattr(profile, "path_tokens", [])]
+        redacted = self._redact(raw)
+        if redacted != raw:
+            words = re.compile(r"[a-z0-9]+")
+            leaked = set(words.findall(raw.lower())) - set(
+                words.findall(redacted.lower())
+            )
+            normalized = normalize_text(redacted)
+            command_tokens = [
+                t for t in command_tokens if not any(w in t.lower() for w in leaked)
+            ]
+            path_tokens = [
+                t for t in path_tokens if not any(w in t.lower() for w in leaked)
+            ]
+        return (
+            redacted,
+            self._redact(normalized),
+            self._redact(" ".join(command_tokens)),
+            self._redact(" ".join(path_tokens)),
+        )
+
     def connect(self) -> sqlite3.Connection:
         self.settings.ensure_dirs()
-        conn = sqlite3.connect(self.settings.db_path, timeout=30.0)
+        db_path = self.settings.db_path
+        created = not db_path.exists()
+        conn = sqlite3.connect(db_path, timeout=30.0)
+        if created:
+            # Before WAL is switched on: SQLite gives -wal/-shm the database's mode.
+            restrict_permissions(db_path, 0o600)
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON;")
         conn.execute("PRAGMA busy_timeout = 5000;")
@@ -128,8 +170,13 @@ class IssueMemoryStore:
         a no-op where ``fcntl`` is missing (Windows). Closing the file releases it.
         """
         self.settings.ensure_dirs()
-        db_path = self.settings.db_path
-        with open(db_path.with_name(db_path.name + ".migrate.lock"), "a+b") as lock_file:
+        lock_path = self.settings.db_path.with_name(
+            self.settings.db_path.name + ".migrate.lock"
+        )
+        created = not lock_path.exists()
+        with open(lock_path, "a+b") as lock_file:
+            if created:
+                restrict_permissions(lock_path, 0o600)
             if fcntl is not None:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
             yield
@@ -1297,6 +1344,7 @@ class IssueMemoryStore:
     def resolve_review_item(
         self, *, review_id: int, decision: str, note: str = ""
     ) -> dict[str, Any] | None:
+        note = self._redact(note)
         normalized = decision.strip().lower()
         if normalized not in {
             "approve",
@@ -2984,7 +3032,7 @@ class IssueMemoryStore:
         repo_name = str(payload.get("repo_name", "")).strip()
         error_family = str(payload.get("error_family", "")).strip()
         strategy_key = str(payload.get("strategy_key", "")).strip()
-        instruction = str(payload.get("instruction", "")).strip()
+        instruction = self._redact(payload.get("instruction", "")).strip()
         if not instruction:
             raise ValueError("Preference instruction must not be empty")
         weight = float(payload.get("weight", 0.12))
@@ -3490,6 +3538,9 @@ class IssueMemoryStore:
         salience: float,
         ttl_seconds: int,
     ) -> dict[str, Any]:
+        memory_value = sanitize_strings(
+            memory_value, enabled=self.settings.enable_redaction
+        )
         with self.managed_connection() as conn:
             self._purge_expired_session_memory_tx(conn)
             row = conn.execute(
@@ -3836,10 +3887,7 @@ class IssueMemoryStore:
                     project_scope or "global",
                     repo_name,
                     getattr(profile, "repo_fingerprint", ""),
-                    getattr(profile, "raw_text", ""),
-                    getattr(profile, "normalized_text", ""),
-                    " ".join(getattr(profile, "command_tokens", [])),
-                    " ".join(getattr(profile, "path_tokens", [])),
+                    *self._redacted_query_fields(profile),
                     getattr(profile, "error_family", "generic_runtime_error"),
                     getattr(profile, "root_cause_class", "unknown"),
                     self._json_dumps(list(getattr(profile, "exception_types", []))),
@@ -4577,6 +4625,7 @@ class IssueMemoryStore:
         actor: str,
         notes: str,
     ) -> dict[str, Any]:
+        notes = self._redact(notes)
         with self.managed_connection(immediate=True) as conn:
             return self._insert_feedback_event_tx(
                 conn,
@@ -4878,6 +4927,7 @@ class IssueMemoryStore:
         actor: str,
         notes: str,
     ) -> dict[str, Any]:
+        notes = self._redact(notes)
         now = utc_now_iso()
         with self.managed_connection(immediate=True) as conn:
             conn.execute(

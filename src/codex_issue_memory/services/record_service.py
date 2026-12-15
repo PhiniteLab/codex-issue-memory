@@ -53,6 +53,45 @@ class RecordResolutionService:
         patch_summary: str = "",
         patch_hash: str = "",
     ) -> dict[str, Any]:
+        # Redact inline secrets from every free-text field before anything is
+        # derived from it (query profile, strategy key, stored payloads).
+        redaction = self.store.settings.enable_redaction
+        (
+            title,
+            raw_error,
+            canonical_fix,
+            prevention_rule,
+            canonical_symptom,
+            verification_steps,
+            context,
+            file_path,
+            command,
+            stack_excerpt,
+            env_json,
+            verification_command,
+            verification_output,
+            resolution_notes,
+            patch_summary,
+        ) = (
+            sanitize_text(value, enabled=redaction)
+            for value in (
+                title,
+                raw_error,
+                canonical_fix,
+                prevention_rule,
+                canonical_symptom,
+                verification_steps,
+                context,
+                file_path,
+                command,
+                stack_excerpt,
+                env_json,
+                verification_command,
+                verification_output,
+                resolution_notes,
+                patch_summary,
+            )
+        )
         extra_tags = parse_tag_string(tags)
         sanitized_raw_error = sanitize_text(
             raw_error, enabled=self.store.settings.enable_redaction, max_chars=8000

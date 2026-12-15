@@ -20,17 +20,12 @@ fi
 
 existing="$(crontab -l 2>/dev/null || true)"
 filtered="$(printf '%s\n' "$existing" | grep -v 'codex-issue-memory backup' || true)"
-new_cron="$(printf '%s\n%s %s\n' "$filtered" "$CRON_SCHEDULE" "$CRON_COMMAND")"
-
-printf '%s\n' "$new_cron" | crontab -
-
-if command -v systemctl >/dev/null 2>&1 && systemctl >/dev/null 2>&1; then
-  if systemctl list-unit-files | grep -q '^cron\.service'; then
-    sudo systemctl enable --now cron >/dev/null 2>&1 || true
-  fi
-elif command -v service >/dev/null 2>&1; then
-  sudo service cron start >/dev/null 2>&1 || true
+if [[ -n "$filtered" ]]; then
+  printf '%s\n%s %s\n' "$filtered" "$CRON_SCHEDULE" "$CRON_COMMAND" | crontab -
+else
+  printf '%s %s\n' "$CRON_SCHEDULE" "$CRON_COMMAND" | crontab -
 fi
 
 echo "Installed cron entry:"
 echo "$CRON_SCHEDULE $CRON_COMMAND"
+echo "If the cron service is not running, start it yourself (for example: sudo systemctl enable --now cron)."

@@ -242,6 +242,7 @@ class RegisterCodexEscapingTests(unittest.TestCase):
                     str(state_root),
                     "--codex-home",
                     str(codex_home),
+                    "--skip-codex-check",
                 ],
                 check=True,
                 cwd=Path(__file__).resolve().parents[1],
@@ -285,9 +286,17 @@ class InstallScriptHardeningTests(unittest.TestCase):
             base = Path(td)
             fake_home = base / "home"
             fake_home.mkdir()
+            # A stub crontab first on PATH keeps the real one out of reach even if the
+            # refusal under test ever regressed.
+            stub_bin = base / "bin"
+            stub_bin.mkdir()
+            (stub_bin / "crontab").write_text("#!/bin/sh\nexit 0\n")
+            (stub_bin / "crontab").chmod(0o755)
+            env_path = os.environ.get("PATH", "")
             env = os.environ.copy()
             env.update(
                 {
+                    "PATH": f"{stub_bin}{os.pathsep}{env_path}",
                     "HOME": str(fake_home),
                     "INSTALL_ROOT": str(fake_home),
                     "DATA_ROOT": str(base / "data"),
@@ -295,7 +304,6 @@ class InstallScriptHardeningTests(unittest.TestCase):
                     "BACKUP_ROOT": str(base / "data" / "backups"),
                     "CODEX_HOME": str(base / "codex"),
                     "SKIP_DEP_INSTALL": "1",
-                    "SKIP_CRON_INSTALL": "1",
                 }
             )
 

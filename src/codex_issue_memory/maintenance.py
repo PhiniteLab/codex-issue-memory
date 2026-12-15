@@ -37,6 +37,7 @@ from .e2e_mcp_reuse_harness import (
     run_harness as run_e2e_mcp_reuse_harness,
 )
 from .lifecycle import read_server_lifecycle_status
+from .migrations import read_schema_status
 from .settings import Settings
 from .storage import IssueMemoryStore
 
@@ -81,11 +82,9 @@ def cmd_migrate_v2() -> None:
 
 
 def cmd_schema_version() -> None:
-    store = IssueMemoryStore.from_env()
-    store.initialize()
-    print(
-        json.dumps({"status": "ok", "schema": store.schema_state().to_dict()}, indent=2)
-    )
+    """Print the schema state read-only: no migration, no backup, no file created."""
+    settings = Settings.from_env(create_dirs=False)
+    print(json.dumps(read_schema_status(settings.db_path), indent=2))
 
 
 def cmd_backup() -> None:

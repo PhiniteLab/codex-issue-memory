@@ -14,19 +14,36 @@ no row.
 
 Migrations run automatically whenever the store is initialized: on every tool
 call of the MCP server, and in every `issue-memory-maint` command that opens the
-store, for example `init-db`, `migrate-v2`, `schema-version`, `doctor` and
-`prune-retention`. Each of them upgrades the database (after the backup below)
-before it does its own work, so `schema-version` is not a read-only check. There
-is no down-migration. A database at v15 stays at v15 unless you restore a backup.
+store, for example `init-db`, `migrate-v2`, `doctor` and `prune-retention`. Each
+of them upgrades the database (after the backup below) before it does its own
+work. There is no down-migration. A database at v15 stays at v15 unless you
+restore a backup.
 
-To read the version without upgrading, open the file read-only:
+## Checking the schema version without upgrading
 
-```bash
-python3 -c 'import sqlite3, sys; print(sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True).execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0])' /path/to/issue_memory.sqlite3
+`issue-memory-maint schema-version` is a read-only check. It opens the database
+read-only (`mode=ro`), runs no migration, takes no backup and creates no file or
+directory, not even when the database does not exist. It prints:
+
+```json
+{
+  "current_version": 14,
+  "latest_available": 15,
+  "pending": ["015_rl_storage_logging"],
+  "exists": true
+}
 ```
 
-`issue-memory-maint schema-version` prints the version after any pending
-migration has run.
+- `current_version`: the highest applied migration (0 for a missing or empty
+  database);
+- `latest_available`: the highest migration this release ships;
+- `pending`: the migrations the next start or `init-db` would apply, as
+  `<version>_<name>`;
+- `exists`: whether the database file exists.
+
+Run `issue-memory-maint init-db` (or `migrate-v2`) to apply the pending
+migrations. When another process has the database open, the check reads through
+that process's WAL file, so it sees every committed migration.
 
 Processes that start at the same time on one database (several MCP servers, or a
 server and a maintenance command) take turns: the check, the backup and the
@@ -89,7 +106,14 @@ issue-memory-maint list-backups
    first takes a safety backup of the current (v15) database, unless you pass
    `--no-safety-backup`.
 4. With the old release installed, run `issue-memory-maint schema-version` and
-   confirm `current_version` is 14 (or use the read-only check above).
+   confirm `current_version` is 14. The old release has no migration pending on
+   a v14 database, so the command leaves it at v14. To check without opening
+   the database for writing at all, use the read-only one-liner instead; it
+   must print 14:
+
+   ```bash
+   python3 -c 'import sqlite3, sys; print(sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True).execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0])' /path/to/issue_memory.sqlite3
+   ```
 
 Anything written after the upgrade is not in the v14 backup and is lost by the
 restore. The safety backup from step 3 keeps a copy of it.

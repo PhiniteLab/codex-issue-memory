@@ -6,7 +6,7 @@
 
 Public users should keep these rules in mind:
 
-- the authoritative MCP registration is the single `issue_memory` block in `~/.codex/config.toml`
+- the authoritative MCP registration is the single `issue_memory` block in `~/.codex/config.toml` (written only when you pass `--register-codex`)
 - the live custom plugin / skill root is `~/.codex/local-plugins/**`
 - bundled skill content in this repository is reference-only; any live custom wrapper should live under `~/.codex/local-plugins/**`
 - example files in this repository are reference material, not live registration
@@ -14,7 +14,7 @@ Public users should keep these rules in mind:
 
 `README.md` documents two install modes:
 
-- **Mode A:** standard MCP install (writes live `~/.codex/config.toml` registration)
+- **Mode A:** standard MCP install (`bash install.sh --register-codex` writes the live `~/.codex/config.toml` registration)
 - **Mode B:** plugin-wrapper/local plugin install (kept as distribution/reference assets)
 
 Mode B alone does not create the live Python environment or authoritative MCP registration; keep using Mode A or the documented manual `config.toml` flow for the actual server runtime.
@@ -28,25 +28,25 @@ Required:
 - `python3`
 - `python3-venv`
 - `python3-pip`
+- `rsync` (the installer copies the bundle with it)
 - a working Codex installation if you want MCP integration
 
 Optional but useful:
 
-- `rsync` for cleaner install-root syncs
-- `cron` for scheduled backups
+- `cron` for scheduled backups (`--enable-backup`)
 - `sqlite3` for manual inspection
 
 For Ubuntu-based Linux or WSL:
 
 ```bash
 sudo apt update
-sudo apt install -y git bash python3 python3-venv python3-pip
+sudo apt install -y git bash python3 python3-venv python3-pip rsync
 ```
 
 Optional extras:
 
 ```bash
-sudo apt install -y rsync cron sqlite3
+sudo apt install -y cron sqlite3
 ```
 
 ## Recommended installed setup
@@ -54,14 +54,68 @@ sudo apt install -y rsync cron sqlite3
 ```bash
 git clone https://github.com/PhiniteLab/codex-issue-memory.git
 cd codex-issue-memory
-bash install.sh
+bash install.sh --dry-run        # print every action, write nothing
+bash install.sh                  # install the application only
+bash install.sh --register-codex # also register the MCP server with Codex
 ```
 
-The repository installer prepares an installed bundle, database, and Codex-facing configuration files. After it runs, treat these as the live public surfaces:
+By default the installer changes nothing outside its own directories: it does **not**
+edit `~/.codex` and does **not** touch the crontab. Registering with Codex and
+scheduling backups are separate, explicit choices.
 
-- `~/.codex/config.toml` for MCP registration
-- `~/.codex/AGENTS.md` for home-level instructions
-- `~/.codex/local-plugins/**` for live custom plugin / skill assets
+### Installer flags
+
+| Flag | Effect |
+| --- | --- |
+| `--dry-run` | Print every action the installer would take (directories, copy, venv, `config/install.env`, database, Codex files, cron line) and write nothing. With an existing database it also prints the read-only schema check. |
+| `--register-codex` | Add the `issue_memory` MCP server to `$CODEX_HOME/config.toml` and a short workflow block to `$CODEX_HOME/AGENTS.md`. |
+| `--no-agents-md` | With `--register-codex`, leave `AGENTS.md` alone. |
+| `--enable-backup` | Add one crontab line (tagged `# codex-issue-memory backup`) that runs `scripts/run_backup.sh`. |
+| `--help` | Show the usage text. |
+
+An unknown argument prints the usage text and exits with status 2 before anything is written.
+Exit status 1 means the install was refused or failed; status 3 means everything was
+installed but the requested cron entry could not be added (the error is printed).
+The installer never runs `sudo`; if the cron service is not running it tells you what to run.
+
+### What the default install does
+
+1. creates the install, data, state and backup directories
+2. copies the bundle into the install root with `rsync --delete` (without `venv/`, `.venv/`, `.git/` and caches) and writes the marker file `.codex-issue-memory-install` there
+3. creates a Python virtual environment in the install root and installs the package
+4. writes `config/install.env` inside the install root (generated, not tracked by git)
+5. creates or upgrades the SQLite database (`init-db`)
+
+Because step 2 deletes files in the install root that are not part of the bundle, the
+installer refuses to reuse an existing install root that is non-empty and lacks the
+`.codex-issue-memory-install` marker. If that directory is an earlier install of this tool,
+create the marker (`touch "$INSTALL_ROOT/.codex-issue-memory-install"`) and rerun.
+
+### What `--register-codex` does
+
+- the `issue_memory` table is written inside a `# >>> codex-issue-memory >>>` / `# <<< codex-issue-memory <<<` block, so the rest of your `config.toml` is kept byte for byte
+- an existing `[mcp_servers.issue_memory]` table outside that block aborts the registration with a message; nothing is changed (there is no `--force`; rename or remove your table first)
+- an invalid `config.toml`, or a missing, repeated or reversed marker, also aborts without changes
+- files are replaced atomically; the previous `config.toml` and `AGENTS.md` are kept next to them as `<name>.codex-issue-memory.bak.<UTC timestamp>`; if a write or the final check fails, the originals are restored
+- when the `codex` command is on `PATH`, `codex mcp get issue_memory` is run against the new config as a final check
+- running it again produces identical files
+
+See [CONFIGURATION.md](CONFIGURATION.md) for the registration helper itself.
+
+### Uninstall
+
+```bash
+bash uninstall.sh --dry-run      # print what would be removed
+bash uninstall.sh                # remove the registration, the cron line and the install root; keep the data
+bash uninstall.sh --purge-data   # also delete the data, state and backup directories
+```
+
+`uninstall.sh` removes only the marked blocks from `config.toml` and `AGENTS.md`
+(restoring the text you had before the install), the crontab line tagged
+`# codex-issue-memory backup`, and the install root when it contains the
+`.codex-issue-memory-install` marker. Your data is kept unless you pass `--purge-data`.
+The `.codex-issue-memory.bak.*` copies next to your Codex files are never deleted.
+It exits with status 2 on an unknown argument.
 
 By default, the installer uses:
 
@@ -71,21 +125,18 @@ By default, the installer uses:
 - backup root: `~/.local/share/codex-issue-memory/backups`
 - Codex home: `~/.codex`
 
-### What the installer prepares
+After `--register-codex`, treat these as the live public surfaces:
 
-1. an install root with a Python virtual environment
-2. the SQLite database and state directories
-3. a generated `config/install.env` inside the installed bundle
-4. an `issue_memory` MCP server registration in `~/.codex/config.toml`
-5. issue-memory workflow guidance in `~/.codex/AGENTS.md`
-6. backup helpers and optional cron integration
+- `~/.codex/config.toml` for MCP registration
+- `~/.codex/AGENTS.md` for home-level instructions
+- `~/.codex/local-plugins/**` for live custom plugin / skill assets
 
 The repository still contains bundled skill content under `skills/`, but public users should treat `~/.codex/local-plugins/**` as the live custom skill / plugin root.
 The `.mcp.json` file is a template surface (`remote` + `local command`) and does **not** replace the authoritative `~/.codex/config.toml` MCP registration.
 
 ## Verify the live setup
 
-After installation, restart Codex and verify the public surfaces:
+After installation with `--register-codex`, restart Codex and verify the public surfaces:
 
 ```bash
 issue-memory-maint smoke
@@ -132,14 +183,11 @@ INSTALL_ROOT="$HOME/infra/codex-issue-memory" \
 DATA_ROOT="$HOME/.local/share/codex-issue-memory" \
 STATE_ROOT="$HOME/.local/state/codex-issue-memory" \
 CODEX_HOME="$HOME/.codex" \
-SKIP_CRON_INSTALL=1 \
 bash install.sh
 ```
 
 Useful toggles:
 
-- `SKIP_CRON_INSTALL=1`
-  Skip cron setup.
 - `SKIP_DEP_INSTALL=1`
   Install the package without resolving dependencies.
 - `WINDOWS_BACKUP_TARGET=/mnt/c/...`
@@ -221,10 +269,20 @@ These are acceptable for backup mirrors, but not ideal for the main writable SQL
 - Cause: `scripts/verify_install.sh` was run from a fresh clone instead of the installed copy.
 - Fix: run the script from `INSTALL_ROOT`, or use the public runtime checks shown above instead.
 
+### `Refusing to install ... has no .codex-issue-memory-install marker`
+
+- Cause: the install root exists, is not empty and was not created by this installer.
+- Fix: pick another `INSTALL_ROOT`, or, if it is an earlier install of this tool, `touch "$INSTALL_ROOT/.codex-issue-memory-install"` and rerun.
+
+### `config.toml already defines [mcp_servers.issue_memory] outside the codex-issue-memory markers`
+
+- Cause: you (or another tool) already registered a server with that name.
+- Fix: rename or remove that table, then rerun `bash install.sh --register-codex`. Nothing was changed.
+
 ### `crontab not found`
 
 - Cause: cron is not installed.
-- Fix: install cron or use `SKIP_CRON_INSTALL=1`.
+- Fix: install cron, or leave out `--enable-backup`.
 
 ### Codex does not show `issue_memory`
 

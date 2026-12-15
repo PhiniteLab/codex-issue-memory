@@ -6,7 +6,7 @@ INSTALL_ROOT="$(cd "$THIS_DIR/.." && pwd)"
 INSTALL_ENV="$INSTALL_ROOT/config/install.env"
 
 if [[ -f "$INSTALL_ENV" ]]; then
-  # shellcheck disable=SC1091
+  # shellcheck disable=SC1090,SC1091
   source "$INSTALL_ENV"
   VERIFY_MODE="installed-bundle"
 else
@@ -29,11 +29,6 @@ else
   VERIFY_PYTHON="${VERIFY_PYTHON:-python3}"
 fi
 
-if [[ ! -f "$CODEX_HOME/config.toml" ]]; then
-  echo "Expected Codex config at $CODEX_HOME/config.toml" >&2
-  exit 1
-fi
-
 PYTHONPATH_PREFIX="$INSTALL_ROOT"
 if [[ -d "$INSTALL_ROOT/src" ]]; then
   PYTHONPATH_PREFIX="$INSTALL_ROOT/src:$PYTHONPATH_PREFIX"
@@ -44,32 +39,38 @@ echo "[verify] Running local smoke test..."
 PYTHONPATH="$PYTHONPATH_PREFIX${PYTHONPATH:+:$PYTHONPATH}" \
   "$VERIFY_PYTHON" -m codex_issue_memory.maintenance smoke
 
-echo "[verify] Checking Codex config..."
-CONFIG_MATCHES="$(grep -c "^\[mcp_servers.issue_memory\]" "$CODEX_HOME/config.toml")"
-if [[ "$CONFIG_MATCHES" != "1" ]]; then
-  echo "Expected exactly one [mcp_servers.issue_memory] block, found: $CONFIG_MATCHES" >&2
-  exit 1
-fi
-grep -n 'ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY = "1"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_OWNER_KEY_ENV = "ISSUE_MEMORY_MAIN_CONVERSATION_KEY"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY = "1"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_MAX_MCP_INSTANCES = "0"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_LOCK_DIR = "' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE = "75"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON = "1"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS = "0"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS = "1.0"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT = "1"' "$CODEX_HOME/config.toml"
-grep -n 'ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT_SHADOW_MODE = "1"' "$CODEX_HOME/config.toml"
+# install.sh only registers Codex when asked to (--register-codex), so the Codex
+# checks run only when a registration is present.
+if [[ -f "$CODEX_HOME/config.toml" ]] && grep -q "^\[mcp_servers.issue_memory\]" "$CODEX_HOME/config.toml"; then
+  echo "[verify] Checking Codex config..."
+  CONFIG_MATCHES="$(grep -c "^\[mcp_servers.issue_memory\]" "$CODEX_HOME/config.toml")"
+  if [[ "$CONFIG_MATCHES" != "1" ]]; then
+    echo "Expected exactly one [mcp_servers.issue_memory] block, found: $CONFIG_MATCHES" >&2
+    exit 1
+  fi
+  grep -n 'ISSUE_MEMORY_SERVER_REQUIRE_OWNER_KEY = "1"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_OWNER_KEY_ENV = "ISSUE_MEMORY_MAIN_CONVERSATION_KEY"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_ALLOW_SYNTHETIC_OWNER_KEY = "1"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_MAX_MCP_INSTANCES = "0"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_LOCK_DIR = "' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_DUPLICATE_EXIT_CODE = "75"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_ENFORCE_PARENT_SINGLETON = "1"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_PARENT_INSTANCE_IDLE_TIMEOUT_SECONDS = "0"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS = "1.0"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT = "1"' "$CODEX_HOME/config.toml"
+  grep -n 'ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT_SHADOW_MODE = "1"' "$CODEX_HOME/config.toml"
 
-echo "[verify] Checking AGENTS snippet..."
-if grep -n "Issue-memory workflow" "$CODEX_HOME/AGENTS.md"; then
-  :
-elif grep -n 'The authoritative `issue_memory` MCP registration lives only in `~/.codex/config.toml`.' "$CODEX_HOME/AGENTS.md"; then
-  :
+  echo "[verify] Checking AGENTS snippet..."
+  if [[ -f "$CODEX_HOME/AGENTS.md" ]] && grep -n "Issue-memory workflow" "$CODEX_HOME/AGENTS.md"; then
+    :
+  elif [[ -f "$CODEX_HOME/AGENTS.md" ]] && grep -n "The authoritative \`issue_memory\` MCP registration lives only in" "$CODEX_HOME/AGENTS.md"; then
+    :
+  else
+    echo "[verify] No issue-memory block in $CODEX_HOME/AGENTS.md (expected when installed with --no-agents-md)."
+  fi
 else
-  echo "[verify] Expected either the legacy 'Issue-memory workflow' snippet or the current bootstrap issue_memory policy in $CODEX_HOME/AGENTS.md" >&2
-  exit 1
+  echo "[verify] Codex is not registered for issue_memory in $CODEX_HOME/config.toml; skipping the Codex checks."
+  echo "[verify] Register it with: bash install.sh --register-codex"
 fi
 
 echo "[verify] Checking bundled reference skill content..."

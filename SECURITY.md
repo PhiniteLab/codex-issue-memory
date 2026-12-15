@@ -14,6 +14,11 @@ Security-sensitive areas include:
 - local SQLite data handling
 - backup and mirror paths
 - shell-script install behavior
+- what the stored memory may contain and how retrieved memory is treated
+
+The threat model for the stored memory (secret leakage, file permissions,
+memory poisoning, stored prompt injection and the other classes, each with its
+mitigation, residual risk and test) is in [docs/THREAT_MODEL.md](docs/THREAT_MODEL.md).
 
 ## Reporting a vulnerability
 

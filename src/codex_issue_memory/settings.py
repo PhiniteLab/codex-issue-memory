@@ -7,6 +7,8 @@ import os
 from pathlib import Path
 import socket
 
+from .security import ensure_private_dir
+
 
 def _parse_int(value: str | None, default: int) -> int:
     raw = "" if value is None else value.strip()
@@ -103,7 +105,8 @@ class Settings:
     note_max_chars: int
 
     @classmethod
-    def from_env(cls) -> "Settings":
+    def from_env(cls, *, create_dirs: bool = True) -> "Settings":
+        """Settings from the environment; ``create_dirs=False`` creates nothing."""
         home = Path(
             os.environ.get(
                 "ISSUE_MEMORY_HOME",
@@ -425,17 +428,25 @@ class Settings:
                 _parse_int_env("ISSUE_MEMORY_NOTE_MAX_CHARS", 2000), 128
             ),
         )
-        settings.ensure_dirs()
+        if create_dirs:
+            settings.ensure_dirs()
         return settings
 
     def ensure_dirs(self) -> None:
-        """Create directories if they do not exist."""
-        self.issue_memory_home.mkdir(parents=True, exist_ok=True)
-        self.state_dir.mkdir(parents=True, exist_ok=True)
-        self.log_dir.mkdir(parents=True, exist_ok=True)
-        self.backup_dir.mkdir(parents=True, exist_ok=True)
-        self.server_lock_dir.mkdir(parents=True, exist_ok=True)
-        self.calibration_profile_path.parent.mkdir(parents=True, exist_ok=True)
+        """Create directories if they do not exist.
+
+        A data, state, log, backup or lock directory created here is private
+        (0700, best-effort); the Windows mirror target keeps its own modes.
+        """
+        for directory in (
+            self.issue_memory_home,
+            self.state_dir,
+            self.log_dir,
+            self.backup_dir,
+            self.server_lock_dir,
+            self.calibration_profile_path.parent,
+        ):
+            ensure_private_dir(directory)
         if self.windows_backup_target:
             self.windows_backup_target.mkdir(parents=True, exist_ok=True)
 

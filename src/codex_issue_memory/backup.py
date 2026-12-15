@@ -12,6 +12,7 @@ import sqlite3
 from typing import Any
 
 from .migrations import inspect_schema
+from .security import restrict_permissions
 from .settings import Settings
 
 # The names ``create_backup`` writes; ``_prune`` never deletes a file not named so.
@@ -96,6 +97,7 @@ class BackupManager:
             manifest["schema"] = inspect_schema(manifest_conn)
         manifest_path = self._manifest_path(sqlite_path)
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        restrict_permissions(manifest_path, 0o600)
         return manifest
 
     def source_fingerprint(self) -> str:
@@ -136,6 +138,7 @@ class BackupManager:
         src_conn = sqlite3.connect(self.settings.db_path, timeout=30.0)
         try:
             dst_conn = sqlite3.connect(local_path)
+            restrict_permissions(local_path, 0o600)
             try:
                 src_conn.backup(dst_conn)
                 dst_conn.commit()
@@ -244,9 +247,12 @@ class BackupManager:
             safety_backup = self.create_backup()
 
         self.settings.db_path.parent.mkdir(parents=True, exist_ok=True)
+        created = not self.settings.db_path.exists()
         src_conn = sqlite3.connect(sqlite_path, timeout=30.0)
         try:
             dst_conn = sqlite3.connect(self.settings.db_path, timeout=30.0)
+            if created:
+                restrict_permissions(self.settings.db_path, 0o600)
             try:
                 src_conn.backup(dst_conn)
                 dst_conn.commit()

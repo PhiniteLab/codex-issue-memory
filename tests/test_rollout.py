@@ -86,6 +86,7 @@ class Phase8RolloutTests(unittest.TestCase):
                 str(self.state_root),
                 "--codex-home",
                 str(self.codex_home),
+                "--skip-codex-check",
             ],
             check=True,
             cwd=Path(__file__).resolve().parents[1],
@@ -223,6 +224,23 @@ class Phase8RolloutTests(unittest.TestCase):
         self.assertIn(
             'ISSUE_MEMORY_SERVER_PARENT_INSTANCE_MONITOR_INTERVAL_SECONDS = "1.0"',
             config_text,
+        )
+
+    def test_register_codex_is_idempotent_and_keeps_one_block_per_file(self) -> None:
+        self._register_codex()
+        first = {
+            name: (self.codex_home / name).read_bytes()
+            for name in ("config.toml", "AGENTS.md")
+        }
+        self._register_codex()
+        for name, content in first.items():
+            self.assertEqual((self.codex_home / name).read_bytes(), content)
+        config_text = first["config.toml"].decode("utf-8")
+        self.assertEqual(config_text.count("# >>> codex-issue-memory >>>"), 1)
+        self.assertEqual(config_text.count("[mcp_servers.issue_memory]\n"), 1)
+        self.assertEqual(
+            first["AGENTS.md"].decode("utf-8").count("<!-- >>> codex-issue-memory >>> -->"),
+            1,
         )
 
     def test_maintenance_cli_runs_e2e_mcp_reuse_harness(self) -> None:
