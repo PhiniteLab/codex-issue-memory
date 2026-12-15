@@ -281,7 +281,7 @@ dropped. Shadow rows record the choice of an untrained controller (its priors on
 updates), so they must not be presented as the paper's replay results. Only an explicit
 `1`, `true`, `yes` or `on` (any case) enables the flag; an unset, empty or any other value
 leaves it off. It makes no claim that RSCB-MC retrieves better than the baseline decision policy.
-Cost: one extra SQLite write per logged match (several milliseconds). Shadow rows are pruned
+Cost: one extra SQLite write per logged match; no script in this repository measures its duration. Shadow rows are pruned
 with the retrieval telemetry (`ISSUE_MEMORY_TELEMETRY_RETENTION_DAYS`).
 
 ## Preferences and guardrails

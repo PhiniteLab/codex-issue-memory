@@ -33,6 +33,7 @@ Keep these source-of-truth rules in mind while reading or editing docs:
 
 - [`ORCHESTRATION_STDIO_REUSE_CHECKLIST.md`](ORCHESTRATION_STDIO_REUSE_CHECKLIST.md): checklist for proving true stdio reuse across Codex launch patterns
 - [`paper/REPRODUCIBILITY.md`](paper/REPRODUCIBILITY.md): what of the accompanying paper's results can be regenerated from this repository
+- [`paper/EVIDENCE.md`](paper/EVIDENCE.md): what the paper's published results do and do not show, with the file or test behind each statement
 
 ## Suggested reading order
 

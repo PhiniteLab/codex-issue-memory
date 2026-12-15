@@ -159,12 +159,24 @@ that the agent later reads as an instruction.
 
 ### 5. Unverified solution treated as verified
 
-- **Status: residual.**
+- **Status: partial (a label, not a verification).**
 - **Detail.** Every recorded episode is stored with outcome `verified`, whatever
-  verification command or output was given. An evidence label (none, command,
-  command and output) is planned; until then "verified" means "recorded by the
-  agent as working", not "checked".
-- **Tests.** None.
+  verification command or output was given: the outcome is the caller's
+  statement.
+- **Mitigation.** Each match, search result, episode and recording response
+  carries `evidence.level` (`none`, `command_reported`, `output_reported`,
+  `command_and_output_reported`), computed at read time from the stored
+  verification command and output, and `evidence.server_checked`, which is always
+  `false`. A caller can see that a fix was recorded without a command or output.
+- **Tests.** `tests/test_evidence_label.py`:
+  `test_evidence_level_from_stored_fields`,
+  `test_four_records_show_their_level_in_record_match_and_get`,
+  `test_variant_takes_its_strongest_episode_and_raw_sql_rows_are_labelled`,
+  `test_search_results_carry_the_label`.
+- **Residual.** The server runs nothing and cannot tell a real command output
+  from an invented one; a fix recorded with a command and an output is still
+  only what the caller reported. A fix whose label is `none` is still returned
+  and ranked like any other.
 
 ### 6. Reuse of wrong solutions
 

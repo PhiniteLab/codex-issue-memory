@@ -4,7 +4,7 @@ This document gives reproducibility commands for **Learning When to Remember: Ri
 
 ## Fixed environment assumptions
 
-- Repository external name: `pythalab-codex-issue-memory`.
+- This repository is `codex-issue-memory`. The seed data and its builder carry an older repository name as a data value; it is kept so that the seed files regenerate byte for byte.
 - Python import/package root: `codex_issue_memory` under `src/codex_issue_memory`.
 - Do not rename the package.
 - Paper seed/full benchmark generation uses no network, hosted LLM, or external API calls.
@@ -13,7 +13,7 @@ This document gives reproducibility commands for **Learning When to Remember: Ri
 ## Seeds and scales
 
 - Default seed: `0`.
-- Multi-seed RL smoke examples: `0,1`.
+- Multi-seed RL smoke examples: `0,1`. Only `epsilon_greedy` and `thompson` use the seed; the other eight compared methods give identical results for every seed, so their seed-level confidence interval has zero width. The sample is the 40 replay events of `data/paper_seed`, not 40 per seed. See [EVIDENCE.md](EVIDENCE.md#3-seeds).
 - Full paper multi-seed target: `0,1,2,3,4,5,6,7,8,9`.
 - Smoke scale: `data/paper_seed`.
 - Full scale: `data/paper_benchmark`.
@@ -33,7 +33,7 @@ Expected manifests:
 ## Experiment pipeline
 
 The preferred command interface is the repository `Makefile`. Each target writes
-paper artifacts under `reports/paper` and fails loudly on command errors:
+paper artifacts under `reports/paper` and fails loudly on command errors. A missing config file or config directory is an error that names the path (`tests/test_paper_config_resolution.py`); it no longer falls back to built-in defaults:
 
 ```bash
 make paper-build-smoke
@@ -129,7 +129,7 @@ Core outputs appear under `reports/paper/`:
 - Paper retrieval/static configs: `configs/paper/`.
 - RL/reward configs: `configs/rl/`.
 - Default reward constants: `alpha=2.0`, `beta=1.0`, `kappa=0.5`, `gamma=4.0`, `delta=1.0`, `eta=0.001`, `lambda_token=0.01`.
-- Controlled reward deviations: `risk_sensitive_thompson` uses `gamma=6.0`; `reward_fp_sensitive` config uses `gamma=8.0`.
+- Controlled reward deviations: `risk_sensitive_thompson` uses `gamma=6.0`; `reward_fp_sensitive` config uses `gamma=8.0`. `risk_sensitive_thompson` and `full_rscb_mc` are one policy class and also differ in 11 policy values ([EVIDENCE.md](EVIDENCE.md#2-compared-methods)).
 
 ## Limitations
 
@@ -137,4 +137,5 @@ Core outputs appear under `reports/paper/`:
 - Context-budget and agent dry-run outputs are proxy evaluations.
 - No LLM calls occur in the paper seed/full benchmark pipeline.
 - No network access is required for deterministic regeneration.
+- What the published numbers do and do not show (seed invariance, the trusted-injection bypass, false-positive denominators, the live-200 table) is in [EVIDENCE.md](EVIDENCE.md).
 - Claims should cite generated artifacts and should be downgraded when artifacts show negative or inconclusive results.

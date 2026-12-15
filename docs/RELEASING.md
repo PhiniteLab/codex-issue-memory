@@ -33,10 +33,10 @@ reused by the release workflow. Jobs:
 Tool versions are pinned in the `dev` extra of `pyproject.toml`. Most of the lint and
 test commands run locally with `make ci` (ShellCheck, build and audit: run them as in `ci.yml`).
 
-**Coverage floor: 80 %** (`COVERAGE_FLOOR` in the `Makefile`). The measured total
-of `codex_issue_memory` was 84.67 % (full suite, Python 3.12); the floor is that
-value rounded down to a multiple of 5. Raise it when coverage grows; never lower it
-to make a change pass.
+**Coverage floor: 80 %** (`COVERAGE_FLOOR` in the `Makefile`). The floor is the
+total measured when it was set, rounded down to a multiple of 5. To see the
+current total, run `make coverage` (the `test` job of CI prints it too). Raise the
+floor when coverage grows; never lower it to make a change pass.
 
 `pip-audit` has no ignore list. If a finding cannot be fixed, add a
 `.pip-audit-ignore` file with one vulnerability id per line and the reason in a

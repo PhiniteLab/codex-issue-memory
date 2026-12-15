@@ -8,7 +8,7 @@ At a high level, the service:
 2. retrieves likely pattern and variant matches
 3. ranks candidates with conservative overlays
 4. exposes preventive controls such as preferences and guardrails
-5. stores verified reusable fixes
+5. stores recorded reusable fixes, labelled with what the caller reported as evidence
 6. records feedback, metrics, and review operations
 
 ## Runtime module map
@@ -116,9 +116,7 @@ On top of the base score, the runtime can apply:
 - `issue_list_preferences` lists stored rules
 - `issue_guardrails` synthesizes proactive prevention hints, preferred strategies, and known risk patterns
 
-These surfaces make the system useful even when no single confident stored match exists.
-
-### 5. Store verified fixes
+### 5. Store recorded fixes
 
 `RecordResolutionService` handles `issue_record_resolution`.
 
@@ -130,6 +128,8 @@ The write flow:
 4. asks the consolidation service whether to create, merge, or hold a change for review
 5. writes pattern, variant, episode, and support records atomically
 6. refreshes embeddings when dense retrieval is enabled
+
+The server does not run the fix or its verification. The episode is stored with `outcome: "verified"` as the caller's statement, and the response carries an `evidence` label (`level`, `server_checked`) derived from the stored verification command and output; see [USAGE.md](USAGE.md#evidence-label).
 
 When a consolidation decision is intentionally conservative, the service can place the item into the review queue instead of silently applying a risky merge.
 
@@ -145,7 +145,7 @@ It:
 4. updates session-local memory
 5. feeds any enabled learning overlays and strategy statistics
 
-This lets later retrievals reflect verified outcomes without requiring a redesign of the base heuristic stack.
+This lets later retrievals reflect reported outcomes without requiring a redesign of the base heuristic stack.
 
 ## Safety and operations
 
@@ -205,34 +205,34 @@ The learning subsystem uses hierarchical Bayesian Thompson Sampling to decide ho
 
 Each strategy maintains a Beta posterior `(alpha, beta)` updated on feedback:
 - `fix_verified` → strong positive evidence (reward 1.0)
-- `false_positive` → strong negative evidence (reward -1.0)
+- `false_positive` → strong negative evidence (reward -2.50)
 - Posteriors decay over time with configurable half-life (`strategy_half_life_days=75`, `variant_half_life_days=35`)
 
-Posteriors exist at three scopes: global, per-repository, and per-user. The strategy bandit samples from the posterior to produce an overlay score.
+Posteriors exist at three scopes: global, per-repository, and per-user. The strategy bandit blends the posterior mean with one seeded draw from the posterior (weights 0.7 and 0.3 per factor; 0.80/0.20, 0.75/0.25 and 0.70/0.30 for the global, repo and user scope signals) to produce an overlay score.
 
 ### Strategy bandit flow
 
 1. **Observation:** For each retrieval candidate, extract the inferred strategy from normalization class hints
-2. **Sample:** Draw a Thompson sample from the strategy's posterior
-3. **Score overlay:** Compute `strategy_overlay = sample × strategy_overlay_scale` and `variant_overlay = variant_sample × variant_overlay_scale`
+2. **Sample:** Draw one seeded sample from the strategy's posterior and blend it with the posterior mean
+3. **Score overlay:** Scale the blended strategy signal by `strategy_overlay_scale` and the variant signal by `variant_overlay_scale`
 4. **Safe override gate:** Before any live promotion, verify the override margin exceeds the safety threshold and minimum evidence is met
-5. **Shadow mode:** When shadow mode is enabled (default), overlays are logged but not applied to live rankings
+5. **Shadow mode:** When shadow mode is enabled, overlays are logged but not applied to live rankings. The built-in default is off; `scripts/register_codex.py` writes it on into the registered Codex configuration.
 
 ### Ranking feature set
 
 `HeuristicRanker` computes 23 weighted features per candidate:
 
-| Feature group | Features | Impact |
-|---|---|---|
-| Scope alignment | `scope_match`, `user_scope_match` | High — filters repo-specific vs global |
-| Family/class alignment | `family_match`, `root_cause_class_match`, `class_hint_match` | High — ensures semantic match |
-| Lexical similarity | `lexical_score` | High — FTS-based overlap |
-| Dense similarity | `dense_score` | Medium — n-gram hash embedding |
-| Fingerprint matching | `command_match`, `path_match`, `env_match`, `stack_match`, `repo_match` | Medium — contextual signals |
-| Feedback history | `feedback_bonus`, `variant_feedback_bonus`, `feedback_penalty` | High — learning from outcomes |
-| Session memory | `session_penalty` | Medium — recent rejection dampening |
-| Support evidence | `support_score` | Low (currently underweighted at 0.02) |
-| Entity overlap | `entity_overlap`, `entity_conflict_penalty` | Medium — structural match |
+The names and default weights below are the keys of `HeuristicRanker.DEFAULT_WEIGHTS` in `src/codex_issue_memory/retrieval/ranker.py`; a calibration profile can override them per error family.
+
+| Feature group | Features (default weight) |
+|---|---|
+| Scope and class alignment | `scope_score` (0.07), `family_score` (0.12), `root_score` (0.18) |
+| Lexical and dense similarity | `lexical_score` (0.08), `dense_score` (0.10), `text_overlap_score` (0.10), `tag_overlap_score` (0.03), `exception_overlap_score` (0.06) |
+| Stored evidence | `example_score` (0.05), `episode_score` (0.08), `variant_score` (0.12), `support_score` (0.05), `recency_score` (0.02) |
+| Fingerprint matching | `command_score` (0.05), `path_score` (0.05), `env_score` (0.05) |
+| Entity overlap | `entity_match_score` (0.09), `entity_conflict_penalty_score` (-0.18) |
+| Feedback history | `feedback_score` (0.12), `success_prior_score` (0.06), `proven_score` (0.08) |
+| Session memory | `session_boost_score` (0.04), `session_penalty_score` (-0.24) |
 
 ### Dense retrieval
 
@@ -240,16 +240,17 @@ The optional dense retrieval subsystem uses character n-gram hashing (not neural
 
 Dense candidates are merged with lexical FTS candidates before ranking.
 
-### Known learning gaps
+### Learning gaps
 
-These are documented limitations being addressed in the [roadmap](ROADMAP.md):
+The five limitations an earlier version of this page listed are implemented; the list is in [ROADMAP.md](ROADMAP.md):
 
-1. **Incomplete feedback routing:** `candidate_accepted` and `candidate_rejected` update session memory but do not update variant success/reject statistics
-2. **Static ranking weights:** The 23 feature weights are fixed defaults; no automatic calibration from feedback data
-3. **Single-factor posteriors:** Each strategy tracks only one success/trial dimension — no separate quality, safety, and adoption factors
-4. **Uniform thresholds:** `match_accept_threshold`, `match_weak_threshold`, and `ambiguity_margin` are the same across all error families
-5. **No implicit feedback:** Silent rejections (user ignores a suggestion) are not captured
-6. **No cross-session learning:** A pattern rejected in session A may be re-suggested in session B
+- feedback of every type reaches the variant statistics (weak types with fractional weights);
+- ranking weights can be calibrated per error family from feedback data (`calibrate-weights`);
+- strategy posteriors track quality, safety and adoption separately;
+- the accept, weak and ambiguity thresholds can be calibrated per error family (`calibrate-thresholds`);
+- silent rejections can be recorded with `sweep-implicit`.
+
+Open: a pattern rejected in one session can be suggested again in another, because session memory is per session. Whether any of this improves retrieval has not been measured; see "Live evaluation" in [ROADMAP.md](ROADMAP.md).
 
 ## Runtime path model
 

@@ -20,6 +20,10 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - `scripts/register_codex.py` writes `config.toml` and `AGENTS.md` atomically with a backup, refuses unmarked or broken blocks, is idempotent and supports `--remove`
 - `docs/THREAT_MODEL.md`: what is stored, trust boundaries, mitigations and the residual risks
 - one version authority (`pyproject.toml`), checked by `tests/test_version_consistency.py`; `codex_issue_memory.__version__` and `agent_eval.__version__` derive from it
+- an evidence label on stored fixes: `issue_match` matches, `issue_search` results, `issue_get` episodes and the `issue_record_resolution` response carry `evidence.level` (`none`, `command_reported`, `output_reported`, `command_and_output_reported`) and `evidence.server_checked` (always `false`), computed at read time from the stored verification command and output, with no schema change; the stored `outcome: "verified"` is kept for compatibility and documented as the caller's statement (`tests/test_evidence_label.py`)
+- `docs/paper/EVIDENCE.md`: what the published results do and do not show, with the file or test behind each statement, and `tests/test_evidence_claims.py`, which re-checks the numbers on that page against regenerated output
+- `tests/test_benchmark_semantics.py`: pins that `full_rscb_mc` and `risk_sensitive_thompson` are one policy class with two parameter sets, that eight of the ten compared methods ignore the seed, that the one-event lead of `full_rscb_mc` is the trusted-injection bypass, that 7 of the 40 replay events can produce a false positive, and that the server's shadow mode cannot reach the bypass
+- `tests/test_hot_path_timing.py` and `tests/fixtures/live_200_published_counts.json`: five passes over the 40 replay events reproduce every non-timing number of the published live-200 table; `make paper-hot-path` (`experiments/run_hot_path_timing.py`) measures latency anew over that stream and labels the result as a separate, dated measurement, not the paper's number
 - continuous integration with lint, type check, shell check, tests with a coverage floor, a dependency audit, a package build with metadata check, and a release workflow that runs only for a `v*` tag after those checks pass
 
 ### Changed
@@ -29,10 +33,13 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - `issue-memory-maint schema-version` is read-only
 - the end-to-end MCP reuse harness checks that the server interpreter has the `mcp` package before it starts and reports a server that exited at once, instead of waiting out a timeout
 - `tomli` is a dependency on Python 3.10
+- a missing paper or RL config file or directory is an error that names the path; before, the experiments fell back to built-in defaults when the config was not found relative to the working directory (from another directory 18 of the 42 published result files changed, with exit code 0). From the repository root the outputs are unchanged (`tests/test_paper_config_resolution.py`)
+- the README subtitle is "Abstention-aware issue memory for Codex", and the documentation says "recorded" or "caller-reported" where it said "verified": the server does not check a fix
 
 ### Fixed
 
 - the release workflow no longer rewrites the notes of a release that already exists
+- documentation: the `false_positive` reward is -2.50 (it was documented as -1.0); the "known learning gaps" list that the code had already closed is replaced; the feature-weight table lists the ranker's actual keys and weights; an unmeasured shadow-mode cost and an unsourced coverage figure are removed; the rollout thresholds are labelled as suggestions
 
 ## 0.2.0 (2026-04-10, never tagged)
 
@@ -45,8 +52,8 @@ release; its changes ship with the next release. The date is the git commit date
 - **Phase 1.2 — Contextual half-life**: `velocity_multiplier` parameter in `decay_beta_parameters()` and `build_beta_posterior()` adjusts effective half-life based on repo feedback velocity; `query_repo_feedback_velocity()` in storage computes feedback count / baseline_rate (clamped 0.5–3.0); strategy bandit passes velocity through all posterior computations
 - **Phase 1.3 — Family-specific ranking weights**: `HeuristicRanker` loads `weight_overrides` from `calibration_profile.json` at initialization; `_weights_for_family()` merges default weights with per-family overrides; `score()` accepts `error_family` parameter; `rank()` extracts error_family from QueryProfile
 - **Phase 1.4 — Asymmetric FP cost**: `false_positive` reward changed from −1.0 to −2.5; `FP_SAFETY_BLOCK_THRESHOLD=2` constant in `safe_override.py`; `_candidate_fp_count()` method and FP safety gate in `SafeOverridePolicy.choose()`; `fp_count` field on `StrategyBanditOutcome`
-- `tests/test_phase1_improvements.py`: 27 tests covering all Phase 1 items (6 FP cost, 7 half-life, 4 calibration, 8 weights, 1 bandit, 1 CLI)
-- **Phase 0.1 — Feedback loop closure**: weak feedback types (`candidate_accepted`, `candidate_rejected`, `merge_confirmed`, `merge_rejected`, `split_confirmed`, `split_rejected`) now update variant statistics with fractional weights (0.25–0.40), closing ~60% of previously lost feedback signal
+- `tests/test_phase1_improvements.py`: tests covering all Phase 1 items (FP cost, half-life, calibration, weights, bandit, CLI)
+- **Phase 0.1 — Feedback loop closure**: weak feedback types (`candidate_accepted`, `candidate_rejected`, `merge_confirmed`, `merge_rejected`, `split_confirmed`, `split_rejected`) now update variant statistics with fractional weights (0.25–0.40)
 - **Phase 0.2 — `proven_score` feature**: new Laplace-smoothed ranking feature `(success+1)/(used+2)` with weight 0.08; `support_score` weight raised from 0.02 to 0.05; "proven-variant" reason tag
 - **Phase 0.3 — Feature-outcome log**: new `feature_outcome_log` table (migration 010), `log_feature_outcomes()` / `query_feature_outcome_stats()` storage methods, automatic feature-outcome logging in feedback pipeline, `analyze-feature-importance` CLI command
 - `tests/test_phase0_improvements.py`: 15 tests covering all Phase 0 items

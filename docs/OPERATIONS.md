@@ -102,7 +102,7 @@ issue-memory-maint export-dashboard --output ~/issue-memory-dashboard.json
 Key things to watch:
 
 - retrieval decision mix (`match`, `ambiguous`, `abstain`)
-- feedback outcomes and verified conversions
+- feedback outcomes and conversions to `fix_verified` feedback (the caller's statement, not a server check)
 - strategy signals such as observation-only promotions and safe overrides
 - preference rule hits
 - pending review count

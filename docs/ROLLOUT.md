@@ -58,7 +58,7 @@ Switch `ISSUE_MEMORY_ENABLE_STRATEGY_BANDIT_SHADOW_MODE` from `"1"` to `"0"` onl
 
 ### Pre-promotion readiness checklist
 
-Before moving from shadow mode to live promotions, verify **all** of the following:
+Before moving from shadow mode to live promotions, verify **all** of the following. The numeric thresholds in this checklist (two weeks, 10 %, 30 %, 20 items) are suggested starting points, not values derived from measurements; "verified conversion" counts `fix_verified` feedback, which is the caller's statement:
 
 - [ ] At least 2 weeks of shadow-mode data collected
 - [ ] Recent metrics look healthy: `issue-memory-maint metrics --window-days 14`
@@ -142,7 +142,7 @@ This confirms:
 
 ## Post-transition monitoring
 
-After enabling live promotions (`shadow_mode=0`), monitor these signals during the first 7 days:
+After enabling live promotions (`shadow_mode=0`), monitor these signals during the first 7 days. The 5 % figures below are suggested, not derived from measurements:
 
 1. **False positive rate**: should not increase more than 5% relative to shadow-mode baseline
 2. **Override frequency**: safe overrides should be rare (< 5% of decisions); frequent overrides suggest thresholds need adjustment

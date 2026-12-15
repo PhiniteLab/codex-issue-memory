@@ -77,7 +77,7 @@ Docs improvements are welcome, especially when they:
 
 ## Issue-memory quality bar
 
-This repository is not trying to store every past mistake. It is trying to store reusable, verified engineering patterns.
+This repository is not trying to store every past mistake. It is trying to store reusable engineering patterns whose fix the caller reports as verified; the server does not check that.
 
 When proposing logic changes, prefer:
 

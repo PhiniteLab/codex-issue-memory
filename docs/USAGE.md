@@ -93,7 +93,7 @@ The result includes:
 - `query_profile`
 - `decision`
 - `retrieval_event_id`
-- compact `matches`
+- compact `matches`, each with an `evidence` label (see [Evidence label](#evidence-label))
 - `next_action`
 
 Decision meanings:
@@ -126,6 +126,8 @@ Fetch the full pattern bundle, including variants and episodes.
 bundle = app.issue_get(pattern_id=12, include_examples=True, examples_limit=5)
 ```
 
+Each episode carries `outcome`, which is the caller's statement at write time, and an `evidence` label derived from what was stored with it (see [Evidence label](#evidence-label)).
+
 ### `issue_search`
 
 Run keyword-style search across stored memory.
@@ -133,6 +135,8 @@ Run keyword-style search across stored memory.
 ```python
 hits = app.issue_search(query="sqlite cwd path", project_scope="global", limit=5)
 ```
+
+Each result carries the same `evidence` label as an `issue_match` match.
 
 ### `issue_recent`
 
@@ -144,7 +148,7 @@ recent = app.issue_recent(limit=5, project_scope="my-repo")
 
 ## Recording resolutions
 
-Use `issue_record_resolution` only after the fix is verified and worth reusing. The server does not check that a fix was verified; it stores what it is given, so the caller decides. Secrets that appear in the text (tokens, passwords, keys) are redacted before they are stored, and rows written before that redaction existed are not rewritten (see [THREAT_MODEL.md](THREAT_MODEL.md)).
+Use `issue_record_resolution` only after the fix is verified and worth reusing. The server does not check that a fix was verified; it stores what it is given, so the caller decides. The stored `outcome` is `"verified"` for every recorded fix: it is the caller's statement, not a result the server produced. Pass `verification_command` and `verification_output` when you have them; they decide the `evidence` label below. Secrets that appear in the text (tokens, passwords, keys) are redacted before they are stored, and rows written before that redaction existed are not rewritten (see [THREAT_MODEL.md](THREAT_MODEL.md)).
 
 Strong write-backs are:
 
@@ -152,6 +156,7 @@ Strong write-backs are:
 - normalized
 - reusable across future failures
 - backed by clear verification steps
+- recorded with the verification command and its output, when you ran one
 
 Avoid storing:
 
@@ -176,6 +181,25 @@ stored = app.issue_record_resolution(
 ```
 
 Internally, the write path stores a pattern, a context-specific variant, and an episode in one transaction.
+
+### Evidence label
+
+`issue_match` matches, `issue_search` results, `issue_get` episodes and the `issue_record_resolution` response carry:
+
+```json
+"evidence": {"level": "command_and_output_reported", "server_checked": false}
+```
+
+`level` says what the recording caller reported, taken from the stored `verification_command` and `verification_output` (after redaction):
+
+| `level` | Stored with the episode |
+| --- | --- |
+| `none` | neither a command nor an output |
+| `command_reported` | a verification command, no output |
+| `output_reported` | an output, no command |
+| `command_and_output_reported` | both |
+
+A match takes the strongest level among the episodes of its variant, or of its pattern when it has no variant. The level is computed when the response is built, so episodes stored before the label existed are labelled the same way. `server_checked` is always `false`: the server never runs a command and cannot tell that a reported output is real. Treat the label as a statement about what was reported. The behaviour is pinned by `tests/test_evidence_label.py`.
 
 ## Submitting feedback
 

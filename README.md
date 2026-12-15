@@ -1,14 +1,17 @@
 # codex-issue-memory
 
+**Abstention-aware issue memory for Codex**
+
 ![codex-issue-memory cover](assets/cover.png)
 
-`codex-issue-memory` is a local-first MCP server for Codex. It stores verified fixes, retrieval feedback, preferences, and guardrails in SQLite so repeated failures can be diagnosed from prior evidence instead of re-debugged from scratch.
+`codex-issue-memory` is a local-first MCP server for Codex. It stores recorded fixes, retrieval feedback, preferences, and guardrails in SQLite so repeated failures can be checked against earlier fixes before they are debugged from scratch.
 
 ## What it is, and what it is not
 
-It is a memory that sits next to Codex. When a failure looks familiar, Codex asks it for a prior fix with the `issue_match` tool; after a fix is confirmed, Codex can write it back with `issue_record_resolution`. Everything lives in a local SQLite database under your home directory, and the server runs on your machine over stdio.
+It is a memory that sits next to Codex. When a failure looks familiar, Codex asks it for a prior fix with the `issue_match` tool; after a fix is confirmed, Codex can write it back with `issue_record_resolution`. Each stored fix and each match carries an `evidence` label that says what the recording caller reported (see below). Everything lives in a local SQLite database under your home directory, and the server runs on your machine over stdio.
 
 - **A retrieval step that can say no.** A lookup returns `match`, `ambiguous`, or `abstain`. An abstention is a normal result and means "debug this fresh".
+- **An evidence label, not a check.** Every match, search result, stored episode and `issue_record_resolution` response carries `evidence.level` (`none`, `command_reported`, `output_reported`, or `command_and_output_reported`) and `evidence.server_checked`, which is always `false`. The level says whether the caller reported a verification command and/or its output when it recorded the fix. The server runs nothing, and the stored `outcome: "verified"` is the caller's statement. Details: [`docs/USAGE.md`](docs/USAGE.md#evidence-label).
 - **Feedback-informed ranking.** Accepted and rejected candidates are recorded as feedback and update the ranking statistics. No claim is made here about how much this improves retrieval.
 - **Local and private by default.** The server runs on your machine over stdio and writes to local files; it is not a hosted service. Secrets are redacted before they are stored (see [Security and privacy](#security-and-privacy)).
 
@@ -117,7 +120,7 @@ The current schema is v15 (migration `015_rl_storage_logging` adds five tables f
 
 ## Research module: RSCB-MC
 
-RSCB-MC is the risk-sensitive contextual bandit memory controller of the accompanying paper. It lives in `src/codex_issue_memory/rl/`, is evaluated offline, and is not wired into the server's runtime decisions. An opt-in shadow mode (`ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`, off by default) logs the action it would take for each logged match without applying it, and the `issue_match` response is identical with the flag on or off. Nothing in this repository claims that RSCB-MC retrieves better than the baseline decision policy. See [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md#experimental-research-module-rscb-mc-shadow-mode) and the [Paper Pipeline](#paper-pipeline) below for what the paper's results are and how much of them can be regenerated here.
+RSCB-MC is the risk-sensitive contextual bandit memory controller of the accompanying paper. It lives in `src/codex_issue_memory/rl/`, is evaluated offline, and is not wired into the server's runtime decisions. An opt-in shadow mode (`ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`, off by default) logs the action it would take for each logged match without applying it, and the `issue_match` response is identical with the flag on or off. Nothing in this repository claims that RSCB-MC retrieves better than the baseline decision policy. What the published results do and do not show is in [`docs/paper/EVIDENCE.md`](docs/paper/EVIDENCE.md). See [`docs/CONFIGURATION.md`](docs/CONFIGURATION.md#experimental-research-module-rscb-mc-shadow-mode) and the [Paper Pipeline](#paper-pipeline) below for what the paper's results are and how much of them can be regenerated here.
 
 ## Supported environments
 
@@ -179,6 +182,7 @@ offline only. It is not wired into the MCP server's runtime decisions. An opt-in
 shadow mode (`ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`, off by default) logs the
 action it would take for each logged match on the live path without applying
 it; see [docs/CONFIGURATION.md](docs/CONFIGURATION.md#experimental-research-module-rscb-mc-shadow-mode).
+What the published results do and do not show, with the file or test behind each statement, is in [docs/paper/EVIDENCE.md](docs/paper/EVIDENCE.md).
 
 The benchmark and reporting pipeline is exposed through `make` targets. The
 Python package/import root remains `codex_issue_memory`; these targets only run
@@ -205,7 +209,13 @@ make paper-context-budget
 make paper-agent-dry-run
 make paper-report
 make paper-plots
+make paper-hot-path
 ```
+
+`make paper-hot-path` is separate from the paper pipeline: it is a new, dated
+timing measurement over a reconstruction of the live-200 stream, labelled as not
+comparable to the paper's latency (details in
+[docs/paper/EVIDENCE.md](docs/paper/EVIDENCE.md#8-the-live-200-table)).
 
 Run the complete smoke pipeline:
 
@@ -223,10 +233,13 @@ make paper-all-full
 The numbers produced by `make paper-all-smoke` come from the small committed
 seed dataset (`data/paper_seed`) with seeds 0 and 1. The paper's offline
 evaluation is this smoke-scale run: `make paper-verify-smoke` regenerates its 42
-result files and checks them byte for byte against the published ones. Two parts
-of the paper are not regenerated here: the 200-case live hot-path measurement
-(success rate and latency), for which this repository has no generating script,
-and the figures, which need `matplotlib` and are not byte-compared.
+result files and checks them against the sha256 manifest of the result files
+committed with arXiv v1, byte for byte. Eight of the ten compared methods ignore
+the seed, and the sample is 40 replay events. The 200-case live hot-path table is
+those 40 events replayed five times; its counts are reproduced by
+`tests/test_hot_path_timing.py`, and its latencies are not: the script that
+produced them is not in this repository. The figures need `matplotlib` and are not
+byte-compared.
 `make paper-all-full` is a larger run over `data/paper_benchmark` that the paper
 did not report. None of these runs is evidence that RSCB-MC performs better than
 the baseline retrieval policy.
