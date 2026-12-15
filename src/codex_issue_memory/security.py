@@ -134,6 +134,12 @@ _HEX_VALUE_RE = re.compile(r"[0-9a-fA-F]{7,64}")
 # A name word of a JSON key whose hex value is a revision, not a secret
 # (``GIT_COMMIT``, ``CI_COMMIT_SHA``, ``GIT_SHA1``, ``sha256``).
 _REVISION_WORD_RE = re.compile(r"COMMIT|SHA[0-9]*|REV|REVISION")
+# Key words that make a hex value a secret even next to a revision word
+# (``WEBHOOK_SECRET_SHA256``, ``HMAC_KEY_SHA256``).
+_SECRET_CONTEXT_WORDS = _SECRET_WORDS | {"KEY", "HMAC", "SIGNING", "SIGNATURE", "PRIVATE", "PWD"}
+# A run of five consonants (``y`` counts as a vowel): long English words have
+# none, random lowercase letters almost always do.
+_CONSONANT_RUN_RE = re.compile(r"[b-df-hj-np-tv-xz]{5}")
 # An environment variable name (``TF_FORCE_GPU_ALLOW_GROWTH``): a JSON key of
 # this shape is a name, not a secret, whatever its length.
 _ENV_NAME_RE = re.compile(r"[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+")
@@ -382,10 +388,16 @@ def _looks_secret_value(value: str, key: str = "") -> bool:
         return False
     if _SECRET_VALUE_RE.match(candidate):
         return True
-    if _IDENTIFIER_VALUE_RE.fullmatch(candidate):
+    if _IDENTIFIER_VALUE_RE.fullmatch(candidate) and not any(
+        len(word) > 16 and _CONSONANT_RUN_RE.search(word)
+        for word in re.split(r"[_\-.]", candidate)
+    ):
         return False
-    if _HEX_VALUE_RE.fullmatch(candidate) and any(
-        _REVISION_WORD_RE.fullmatch(word) for word in _name_words(key)
+    key_words = _name_words(key)
+    if (
+        _HEX_VALUE_RE.fullmatch(candidate)
+        and any(_REVISION_WORD_RE.fullmatch(word) for word in key_words)
+        and not _SECRET_CONTEXT_WORDS.intersection(key_words)
     ):
         return False
     if len(candidate) >= 24 and re.fullmatch(r"[A-Za-z0-9_\-]{24,}", candidate):

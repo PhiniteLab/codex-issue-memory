@@ -220,7 +220,7 @@ def test_secret_json_key_reaches_no_cell_fingerprint_or_variant_key(memory_env: 
 # JSON values that are kept: long readable words and revision hashes.
 KEPT_JSON_ROWS: list[tuple[str, str, str]] = [
     ("long-word", "FEATURE_FLAG", "internationalization_enabled"),
-    ("22-letter word", "NAME", "abcdefghijklmnopqrstuv_wx"),
+    ("22-letter word", "NAME", "counterrevolutionaries_wx"),
     ("B22", "GIT_COMMIT", H40.upper()),
     ("B23", "sha256", H64),
     ("B24", "GIT_SHA1", H40),
@@ -241,3 +241,20 @@ def test_format_json_values_that_are_kept(row: str, key: str, value: str) -> Non
 @pytest.mark.parametrize(("row", "key", "value"), REDACTED_JSON_ROWS, ids=[r[0] for r in REDACTED_JSON_ROWS])
 def test_format_json_values_that_are_redacted(row: str, key: str, value: str) -> None:
     assert _redact_json({key: value}) == {key: "[REDACTED]"}, row
+
+
+def test_hex_under_a_revision_word_is_still_secret_next_to_a_secret_word() -> None:
+    kept = {"CI_COMMIT_SHA": "385d202abcdef0123456789abcdef0123456789a", "ARTIFACT_SHA256": "a" * 64}
+    assert json.loads(sanitize_json_text(json.dumps(kept))) == kept
+    secret = {"WEBHOOK_SECRET_SHA256": "b" * 64, "HMAC_KEY_SHA256": "c" * 64, "SIGNING_SHA": "d" * 40}
+    assert json.loads(sanitize_json_text(json.dumps(secret))) == {key: "[REDACTED]" for key in secret}
+
+
+def test_long_words_are_kept_only_when_they_read_like_words() -> None:
+    kept = {"A": "counterrevolutionaries_flag", "B": "internationalization_enabled"}
+    assert json.loads(sanitize_json_text(json.dumps(kept))) == kept
+    # 17 to 22 random lowercase letters in a value of 24+ characters.
+    random_words = {"C": "qwrtzpsdfghkjlmnbvcxq_mode", "D": "mode-xkcdqwrtzplmnbvhgfds"}
+    assert json.loads(sanitize_json_text(json.dumps(random_words))) == {
+        key: "[REDACTED]" for key in random_words
+    }

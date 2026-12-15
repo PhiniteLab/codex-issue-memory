@@ -118,10 +118,12 @@ sessions.
   changes it, or when the whole value is a vendor token or 24 or more
   `[A-Za-z0-9_-]` characters. Kept: a readable identifier (lowercase words of
   at most 22 letters or runs of at most 8 digits, joined by `_`, `-` or `.`,
-  such as `research_environment_2024` or `internationalization_enabled`) and a
-  hex revision of 7 to 64 characters, in either case, under a key with a
-  COMMIT, SHA (or SHA followed by digits: `SHA1`, `sha256`), REV or REVISION
-  word (`GIT_COMMIT`, `GIT_SHA1`). A **key** that is itself a secret is
+  where a word longer than 16 letters has no run of five consonants, such as
+  `research_environment_2024` or `internationalization_enabled`) and a hex
+  revision of 7 to 64 characters, in either case, under a key with a COMMIT,
+  SHA (or SHA followed by digits: `SHA1`, `sha256`), REV or REVISION word
+  (`GIT_COMMIT`, `GIT_SHA1`) and no word that names a secret (`SECRET`,
+  `TOKEN`, `PASSWORD`, `KEY`, `HMAC`, `SIGNING`, `SIGNATURE`, `PRIVATE`, ...). A **key** that is itself a secret is
   replaced by `[REDACTED]` (`[REDACTED_2]`, `[REDACTED_3]`, ... when several
   collide, numbered in the order of their values so the input order does not
   matter): a key that free-text redaction would change (a vendor token,
@@ -194,9 +196,10 @@ sessions.
     JWT-like value, the dotted twin of a redacted token
     (`tkn.123456789012.zxcvbnmasdfghjklqw`, while `tkn-123456789012-...` is
     redacted), and `abcdefghijklmnopqrstuvwx.qwert` (the same value with `-` is
-    redacted). A lowercase value of letter words (at most 22 letters each) or
-    digit runs (at most 8) joined by `_`, `-` or `.` is kept as a readable
-    identifier at any length, even when it is a token.
+    redacted). A lowercase value of letter words (at most 22 letters each,
+    those over 16 letters without a run of five consonants) or digit runs (at
+    most 8) joined by `_`, `-` or `.` is kept as a readable identifier at any
+    length, even when it is a token.
   - Over-redaction is possible: an unquoted value runs to the next whitespace,
     and an unknown word after `Authorization:` is redacted with the word after it;
     a YAML block after a secret name is redacted down to its last more-indented
