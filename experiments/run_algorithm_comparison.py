@@ -378,6 +378,18 @@ def load_method_configs(config_dir: str | Path) -> dict[str, dict[str, Any]]:
     return configs
 
 
+def require_method_configs(
+    configs: Mapping[str, Mapping[str, Any]], methods: Sequence[str], config_dir: str | Path
+) -> None:
+    """Raise when a requested method has no config (``oracle_upper_bound`` has none of its own)."""
+    missing = [m for m in methods if m not in configs and m != "oracle_upper_bound"]
+    if missing:
+        raise FileNotFoundError(
+            f"no config for method(s) {', '.join(missing)} in {Path(config_dir).resolve()}; "
+            "expected <method>.json (or reward_default.json for the static baselines)"
+        )
+
+
 def reward_config_from_method_config(config: Mapping[str, Any]) -> RewardConfig:
     raw_params = config.get("reward_parameters")
     params = raw_params if isinstance(raw_params, Mapping) else {}
@@ -621,12 +633,7 @@ def evaluate_algorithm_comparison(
     default_config = configs.get("reward_default", {})
     seed_list = [int(seed) for seed in seeds] or list(DEFAULT_SEEDS)
     method_list = [str(method) for method in methods]
-    missing = [m for m in method_list if m not in configs and m != "oracle_upper_bound"]
-    if missing:
-        raise FileNotFoundError(
-            f"no config for method(s) {', '.join(missing)} in {Path(config_dir).resolve()}; "
-            "expected <method>.json (or reward_default.json for the static baselines)"
-        )
+    require_method_configs(configs, method_list, config_dir)
 
     by_method: dict[str, list[dict[str, Any]]] = {method: [] for method in method_list}
     for seed in seed_list:

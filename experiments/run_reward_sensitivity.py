@@ -58,6 +58,7 @@ from experiments.run_algorithm_comparison import (  # noqa: E402
     derive_feedback_type,
     load_method_configs,
     parse_seeds,
+    require_method_configs,
 )
 
 POLICIES: tuple[str, ...] = ("risk_sensitive_thompson", "full_rscb_mc")
@@ -534,6 +535,7 @@ def evaluate_reward_sensitivity(
     unsupported = sorted(set(policy_list) - set(POLICIES))
     if unsupported:
         raise ValueError(f"Unsupported Stage 12 policies: {', '.join(unsupported)}")
+    require_method_configs(configs, policy_list, config_dir)
 
     designs = reward_design_grid()
     designs_by_id = {design.config_id: design for design in designs}

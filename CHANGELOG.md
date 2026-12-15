@@ -33,7 +33,7 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - `issue-memory-maint schema-version` is read-only
 - the end-to-end MCP reuse harness checks that the server interpreter has the `mcp` package before it starts and reports a server that exited at once, instead of waiting out a timeout
 - `tomli` is a dependency on Python 3.10
-- a missing paper or RL config file or directory is an error that names the path; before, the experiments fell back to built-in defaults when the config was not found relative to the working directory (from another directory 18 of the 42 published result files changed, with exit code 0). From the repository root the outputs are unchanged (`tests/test_paper_config_resolution.py`)
+- a missing paper or RL config file or directory is an error that names the path, and so is an RL config directory that lacks the file of a method the algorithm-comparison, bandit, ablation or reward-sensitivity step runs; before, the experiments fell back to built-in defaults (when the config was not found relative to the working directory, 18 of the 42 published result files changed from another directory, with exit code 0: measured once before this change, no test pins the count). From the repository root the outputs are unchanged (`tests/test_paper_config_resolution.py`)
 - the README subtitle is "Abstention-aware issue memory for Codex", and the documentation says "recorded" or "caller-reported" where it said "verified": the server does not check a fix
 
 ### Fixed

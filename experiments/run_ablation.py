@@ -63,6 +63,7 @@ from experiments.run_algorithm_comparison import (  # noqa: E402
     derive_feedback_type,
     load_method_configs,
     parse_seeds,
+    require_method_configs,
     reward_config_from_method_config,
 )
 from experiments.run_retrieval_eval import (  # noqa: E402
@@ -371,6 +372,8 @@ def _replay_metrics_by_seed(
         raise FileNotFoundError(f"feedback replay not found: {replay_path}")
     events = load_replay_events(replay_path)
     configs = load_method_configs(config_dir)
+    # The files _config_for_variant reads (static_hybrid comes from reward_default.json).
+    require_method_configs(configs, ["full_rscb_mc", "risk_sensitive_thompson", "static_hybrid"], config_dir)
     default_config = configs.get("reward_default", {})
     seed_list = [int(seed) for seed in seeds] or list(DEFAULT_SEEDS)
     supported = [variant for variant in variants if _ablation_status(variant) == "applicable"]

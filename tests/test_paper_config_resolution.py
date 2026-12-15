@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -129,3 +130,36 @@ def test_committed_configs_cover_every_compared_method() -> None:
 
     assert "reward_default" in configs
     assert comparison["methods"]
+
+
+# The three steps that used to fall back to the default config when the directory
+# existed but lacked a requested method's file: (step, file removed, name the error must carry).
+PARTIAL_DIR_CASES = [
+    (("bandit", "--seeds", "0"), "thompson", "thompson"),
+    (("bandit", "--seeds", "0"), "reward_default", "reward_default"),
+    (("ablation", "--seeds", "0"), "risk_sensitive_thompson", "risk_sensitive_thompson"),
+    (("ablation", "--seeds", "0"), "full_rscb_mc", "full_rscb_mc"),
+    (("ablation", "--seeds", "0"), "reward_default", "static_hybrid"),
+    (("reward-sensitivity", "--seeds", "0"), "full_rscb_mc", "full_rscb_mc"),
+]
+
+
+@pytest.mark.parametrize(
+    ("step", "removed", "named"),
+    PARTIAL_DIR_CASES,
+    ids=[f"{step[0]}-without-{removed}" for step, removed, _ in PARTIAL_DIR_CASES],
+)
+def test_partial_config_dir_fails_for_bandit_ablation_and_reward_sensitivity(
+    step: tuple[str, ...], removed: str, named: str, tmp_path: Path
+) -> None:
+    scratch = tmp_path / "rl"
+    shutil.copytree(ROOT / "configs" / "rl", scratch)
+    (scratch / f"{removed}.json").unlink()
+    out_dir = tmp_path / "reports"
+
+    proc = _paper_cli(step, out_dir, ROOT, "--config-dir", str(scratch))
+
+    assert proc.returncode != 0, f"{step[0]} exited 0 without {removed}.json:\n{proc.stdout[-500:]}"
+    assert "no config for method(s)" in proc.stderr and named in proc.stderr, proc.stderr[-800:]
+    assert str(scratch) in proc.stderr
+    assert not out_dir.exists() or not any(out_dir.iterdir())

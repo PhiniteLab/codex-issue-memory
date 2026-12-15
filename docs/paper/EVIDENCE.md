@@ -30,11 +30,15 @@ policy. The measurements below do not support that statement.
   `tests/test_paper_config_resolution.py`, a config directory that was not found
   relative to the working directory fell back silently to built-in defaults. Run
   from another directory, 18 of the 42 files differed and the exit code was 0
-  (measured when the change was made; the test pins the loud failure, not the
-  count).
-  Now the same call exits with an error that names the missing path. The default
-  config paths are anchored to the repository, so the outputs from the repository
-  root did not change.
+  (measured once before this change; it cannot be regenerated now and no test
+  pins the count).
+  Now the same call exits with an error that names the missing path. The same
+  holds for an explicit config directory that exists but has no file for a method
+  that the step runs, in the algorithm-comparison, bandit, ablation and
+  reward-sensitivity steps: the error names the method and the directory
+  (`test_partial_config_dir_fails_for_bandit_ablation_and_reward_sensitivity`).
+  The default config paths are anchored to the repository, so the outputs from the
+  repository root did not change.
 
 ## 2. Compared methods
 
@@ -112,8 +116,9 @@ config edit fails the test):
 - `full_rscb_mc` succeeds on 25 of 40 replay events and
   `risk_sensitive_thompson` on 24. In the live-200 table the counts are 121 and
   120 of 200. Over that stream (section 8) `full_rscb_mc` also takes the
-  trusted-injection path once, and with the flag off it has 120. This last
-  measurement was made by a one-off run and is not pinned by a test.
+  trusted-injection path once, and with the flag off it has 120 successes and
+  takes the path zero times
+  (`test_live_200_lead_is_the_trusted_injection_bypass`).
 - The whole difference is one decision. In the replay, `full_rscb_mc` takes the
   trusted-injection path (decision reason `rl-trusted-contextual-injection`)
   once; the other row takes it zero times. That path injects memory without going
@@ -124,7 +129,7 @@ config edit fails the test):
   on; `risk_sensitive_thompson` has stricter trust settings (`rl_trust_margin`
   0.02 against 0.0, `rl_trust_value_threshold` 0.08 against 0.06) and takes the
   path zero times.
-- The algorithm printed in the paper does not describe this path.
+- Algorithm 1 of the paper applies a `SafetyOverride` step that it does not define; the paper does not state that learned trust can skip that step.
 - The server's shadow mode cannot reach it. A shadow controller is built fresh for
   each call and never updated, so no action has the `rl_trust_min_updates` updates
   the path needs; over the 40 replay contexts it chooses the score path 25 times
@@ -158,7 +163,7 @@ identical to `static_hybrid_with_abstention` in `abstention_results.csv`.
 Risk-adjusted utility on the replay (higher is better): `full_rscb_mc` −15.793,
 `risk_sensitive_thompson` −15.342. `full_rscb_mc` is lower. The highest value is
 `static_hybrid_with_abstention` at −6.884, with 14 of 40 successes; the oracle row
-is at −9.148, so the metric does not rank the rows toward the oracle.
+is at −9.148: the oracle row is not the maximum of this metric.
 (`algorithm_comparison_results.csv`, column `risk_adjusted_utility`.)
 
 ## 8. The live-200 table
@@ -265,9 +270,11 @@ suite runs.
 | live-rscb-fp | 0 | tests/fixtures/live_200_published_counts.json | json[methods.full_rscb_mc.false_positive_count] | none |
 | live-baseline-fp | 0 | tests/fixtures/live_200_published_counts.json | json[methods.risk_sensitive_thompson.false_positive_count] | none |
 | live-counts-test | present | tests/test_hot_path_timing.py | test[test_five_passes_reproduce_every_published_count] | venv/bin/python -m pytest tests/test_hot_path_timing.py |
+| live-bypass-test | present | tests/test_hot_path_timing.py | test[test_live_200_lead_is_the_trusted_injection_bypass] | venv/bin/python -m pytest tests/test_hot_path_timing.py |
 | manifest-files | 42 | tests/fixtures/paper_smoke_sha256.json | jsonlen[files] | make paper-verify-smoke |
 | reproduction-test | present | tests/test_paper_smoke_reproduction.py | test[test_smoke_results_match_golden_manifest] | make paper-verify-smoke |
 | config-fail-test | present | tests/test_paper_config_resolution.py | test[test_default_config_from_foreign_cwd_fails_and_writes_nothing] | venv/bin/python -m pytest tests/test_paper_config_resolution.py |
+| config-partial-test | present | tests/test_paper_config_resolution.py | test[test_partial_config_dir_fails_for_bandit_ablation_and_reward_sensitivity] | venv/bin/python -m pytest tests/test_paper_config_resolution.py |
 | evidence-label-test | present | tests/test_evidence_label.py | test[test_four_records_show_their_level_in_record_match_and_get] | venv/bin/python -m pytest tests/test_evidence_label.py |
 | target-all-smoke | present | Makefile | target[paper-all-smoke] | make paper-all-smoke |
 | target-verify-smoke | present | Makefile | target[paper-verify-smoke] | make paper-verify-smoke |
