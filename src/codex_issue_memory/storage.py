@@ -12,6 +12,11 @@ import sqlite3
 from typing import Any, Iterator
 from uuid import uuid4
 
+try:
+    import fcntl
+except ImportError:  # Windows: no cross-process migration lock (docs/UPGRADING.md)
+    fcntl = None  # type: ignore[assignment]
+
 from .lifecycle import read_server_lifecycle_status
 from .backup import BackupManager
 from .migrations import MigrationRunner, PreMigrationBackupError, SchemaState
@@ -87,10 +92,12 @@ class IssueMemoryStore:
 
     @contextmanager
     def managed_connection(
-        self, *, immediate: bool = False
+        self, *, immediate: bool = False, busy_timeout_ms: int | None = None
     ) -> Iterator[sqlite3.Connection]:
         conn = self.connect()
         try:
+            if busy_timeout_ms is not None:
+                conn.execute(f"PRAGMA busy_timeout = {int(busy_timeout_ms)};")
             if immediate:
                 conn.execute("BEGIN IMMEDIATE;")
             yield conn
@@ -102,15 +109,30 @@ class IssueMemoryStore:
             conn.close()
 
     def initialize(self) -> None:
-        with self.managed_connection() as conn:
+        with self._migration_lock(), self.managed_connection() as conn:
             self._backup_before_pending_migrations(conn)
             self._migration_runner.apply_all(conn)
 
     def migrate(self, *, target_version: int | None = None) -> SchemaState:
-        with self.managed_connection() as conn:
+        with self._migration_lock(), self.managed_connection() as conn:
             self._backup_before_pending_migrations(conn, target_version=target_version)
             self._migration_runner.apply_all(conn, target_version=target_version)
             return self._migration_runner.schema_state(conn)
+
+    @contextmanager
+    def _migration_lock(self) -> Iterator[None]:
+        """Hold an exclusive lock on ``<db_path>.migrate.lock`` across processes.
+
+        Serializes the check, backup and migrate section of concurrent starts; the
+        connection opened under the lock re-reads the schema state. POSIX ``flock``;
+        a no-op where ``fcntl`` is missing (Windows). Closing the file releases it.
+        """
+        self.settings.ensure_dirs()
+        db_path = self.settings.db_path
+        with open(db_path.with_name(db_path.name + ".migrate.lock"), "a+b") as lock_file:
+            if fcntl is not None:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX)
+            yield
 
     def _backup_before_pending_migrations(
         self, conn: sqlite3.Connection, *, target_version: int | None = None
@@ -120,12 +142,15 @@ class IssueMemoryStore:
         "Existing" means the file already holds a table other than the
         ``schema_migrations`` ledger; a newly created database has none and is not
         backed up. Nothing is backed up when no migration is pending, so a normal
-        restart writes no file. A failed backup aborts the upgrade before any
-        migration runs.
+        restart writes no file. A verified backup already taken for the same file
+        state, from-version and pending set is reused, so a migration that keeps
+        failing after its backup does not take one per retry. A failed backup aborts
+        the upgrade before any migration runs.
         """
         holds_data = conn.execute(
             "SELECT 1 FROM sqlite_master WHERE type = 'table' "
-            "AND name NOT LIKE 'sqlite_%' AND name != 'schema_migrations' LIMIT 1"
+            "AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\' AND name != 'schema_migrations' "
+            "LIMIT 1"
         ).fetchone()
         if holds_data is None:
             return
@@ -141,15 +166,42 @@ class IssueMemoryStore:
         if not pending:
             return
         current = max(applied_versions, default=0)
+        unchanged = (
+            f"no migration was applied and the database {self.settings.db_path} is "
+            f"unchanged at schema v{current} (same tables and rows; SQLite may have "
+            "switched its journal to WAL)"
+        )
+        keep = self.settings.local_backup_keep
+        if keep < 1:
+            raise PreMigrationBackupError(
+                f"Schema upgrade aborted: ISSUE_MEMORY_LOCAL_BACKUP_KEEP={keep} keeps no "
+                f"backup, so the pre-migration backup cannot be kept; {unchanged}. Set "
+                "ISSUE_MEMORY_LOCAL_BACKUP_KEEP to 1 or more and start again."
+            )
+        manager = BackupManager(self.settings)
         try:
-            backup = BackupManager(self.settings).create_backup()
+            pre_migration = {
+                "from_version": current,
+                "pending": pending,
+                "source_sha256": manager.source_fingerprint(),
+            }
+            existing = manager.find_pre_migration_backup(pre_migration)
+            if existing is not None:
+                _logger.warning(
+                    "Pre-migration backup of %s (schema v%d, pending migrations %s) "
+                    "already taken for this database state: %s",
+                    self.settings.db_path,
+                    current,
+                    pending,
+                    existing,
+                )
+                return
+            backup = manager.create_backup(pre_migration=pre_migration)
         except Exception as exc:
             raise PreMigrationBackupError(
-                "Schema upgrade aborted: the pre-migration backup failed, so no "
-                f"migration was applied and the database {self.settings.db_path} is "
-                f"unchanged at schema v{current}. Backup attempted in "
-                f"{self.settings.backup_dir}: {exc!r}. Make that directory writable "
-                "(or set ISSUE_MEMORY_BACKUP_DIR) and start again."
+                f"Schema upgrade aborted: the pre-migration backup failed, so {unchanged}. "
+                f"Backup attempted in {self.settings.backup_dir}: {exc!r}. Make that "
+                "directory writable (or set ISSUE_MEMORY_BACKUP_DIR) and start again."
             ) from exc
         _logger.warning(
             "Pre-migration backup of %s (schema v%d, pending migrations %s) written to %s",
@@ -2530,9 +2582,13 @@ class IssueMemoryStore:
         risk_estimate: float,
         retrieval_event_id: int | None = None,
         experiment_run_id: int | None = None,
+        busy_timeout_ms: int | None = None,
     ) -> dict[str, Any]:
+        """Insert one decision row; ``busy_timeout_ms`` overrides the lock wait (5 s)."""
         now = utc_now_iso()
-        with self.managed_connection(immediate=True) as conn:
+        with self.managed_connection(
+            immediate=True, busy_timeout_ms=busy_timeout_ms
+        ) as conn:
             cur = conn.execute(
                 """
                 INSERT INTO rl_policy_decisions(

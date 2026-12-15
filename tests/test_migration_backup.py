@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import subprocess
+import sys
 import tempfile
+import time
 from pathlib import Path
 import unittest
 from unittest import mock
@@ -43,7 +46,8 @@ class MigrationBackupTests(unittest.TestCase):
         self.store = IssueMemoryStore.from_env()
 
     def _backups(self) -> list[Path]:
-        return sorted(self.backup_dir.glob("issue_memory_*.sqlite3"))
+        live = self.store.settings.db_path
+        return sorted(p for p in self.backup_dir.glob("issue_memory_*.sqlite3") if p != live)
 
     def _tables(self) -> set[str]:
         with self.store.managed_connection() as conn:
@@ -170,6 +174,118 @@ class MigrationBackupTests(unittest.TestCase):
         IssueMemoryStore.from_env().initialize()
 
         self.assertEqual(len(self._backups()), 1)
+
+
+    def _backup_versions(self) -> list[int]:
+        versions = []
+        for path in self._backups():
+            with sqlite3.connect(f"file:{path}?mode=ro", uri=True) as conn:
+                versions.append(
+                    conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0]
+                )
+        return versions
+
+    def test_migrate_to_target_version_takes_the_pre_migration_backup(self) -> None:
+        # Kills dropping the backup call in migrate() and `<=` -> `<` on the target.
+        pattern_id = self._v14_with_rows()
+
+        state = self.store.migrate(target_version=15)
+
+        self.assertEqual(state.current_version, 15)
+        self.assertEqual(self._backup_versions(), [14])
+        self._assert_rows_intact(pattern_id)
+
+    def test_user_table_with_sqlite_like_name_counts_as_data(self) -> None:
+        # `_` in LIKE 'sqlite_%' is a wildcard: only the reserved `sqlite_` prefix is excluded.
+        self.store.settings.ensure_dirs()
+        with sqlite3.connect(self.store.settings.db_path) as conn:
+            conn.execute("CREATE TABLE SQLiteNotes (id INTEGER PRIMARY KEY, note TEXT)")
+            conn.execute("INSERT INTO SQLiteNotes(note) VALUES ('user data')")
+        conn.close()
+
+        self.store.initialize()
+
+        self.assertEqual(len(self._backups()), 1)
+
+    def test_prune_never_deletes_the_live_database(self) -> None:
+        # Backup dir == DB dir and the live DB carries a backup-style name, keep=1.
+        live = self.backup_dir / "issue_memory_20200101_000000_000000.sqlite3"
+        with mock.patch.dict(
+            os.environ,
+            {"ISSUE_MEMORY_DB_PATH": str(live), "ISSUE_MEMORY_LOCAL_BACKUP_KEEP": "1"},
+        ):
+            self.store = IssueMemoryStore.from_env()
+            pattern_id = self._v14_with_rows()
+            os.utime(live, (time.time() - 3600, time.time() - 3600))
+
+            self.store.initialize()
+
+            self.assertTrue(live.exists())
+            self.assertEqual(self._backup_versions(), [14])
+            self.assertEqual(self.store.schema_state().current_version, 15)
+            self._assert_rows_intact(pattern_id)
+
+    def test_failing_migration_retries_reuse_the_pre_migration_backup(self) -> None:
+        self._v14_with_rows()
+        with mock.patch.dict(os.environ, {"ISSUE_MEMORY_LOCAL_BACKUP_KEEP": "3"}):
+            earlier = Path(BackupManager.from_env().create_backup().local_path)
+            with sqlite3.connect(self.store.settings.db_path) as conn:
+                conn.execute("UPDATE schema_migrations SET checksum = 'x' WHERE version = 1")
+            conn.close()
+
+            counts = []
+            for _ in range(4):
+                with self.assertRaises(MigrationError):
+                    IssueMemoryStore.from_env().initialize()
+                counts.append(len(self._backups()))
+
+        self.assertEqual(counts, [2, 2, 2, 2])
+        self.assertTrue(earlier.exists())
+
+    def test_keep_zero_aborts_with_a_message_naming_the_setting(self) -> None:
+        from codex_issue_memory.migrations import PreMigrationBackupError
+
+        pattern_id = self._v14_with_rows()
+        with mock.patch.dict(os.environ, {"ISSUE_MEMORY_LOCAL_BACKUP_KEEP": "0"}):
+            with self.assertRaises(PreMigrationBackupError) as ctx:
+                IssueMemoryStore.from_env().initialize()
+
+        self.assertIn("ISSUE_MEMORY_LOCAL_BACKUP_KEEP=0", str(ctx.exception))
+        self.assertEqual(self.store.schema_state().current_version, 14)
+        self._assert_rows_intact(pattern_id)
+
+    @unittest.skipIf(os.name != "posix", "the migration lock is POSIX flock")
+    def test_concurrent_starts_on_v14_take_one_backup_and_all_succeed(self) -> None:
+        self._v14_with_rows()
+        # The children import the same source tree as this test process.
+        src_root = str(Path(sys.modules[IssueMemoryStore.__module__].__file__ or "").parents[1])
+        start = time.time() + 1.5
+        child = (
+            "import sys, time\n"
+            "from codex_issue_memory.storage import IssueMemoryStore\n"
+            "store = IssueMemoryStore.from_env()\n"
+            "while time.time() < float(sys.argv[1]): pass\n"
+            "store.initialize()\n"
+        )
+        procs = [
+            subprocess.Popen(
+                [sys.executable, "-c", child, str(start)],
+                env={**os.environ, "PYTHONPATH": src_root},
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                text=True,
+            )
+            for _ in range(4)
+        ]
+        failures = []
+        for proc in procs:
+            _, err = proc.communicate(timeout=120)
+            if proc.returncode:
+                failures.append(err)
+
+        self.assertEqual(failures, [])
+        self.assertEqual(self.store.schema_state().current_version, 15)
+        self.assertEqual(self._backup_versions(), [14])
 
 
 if __name__ == "__main__":

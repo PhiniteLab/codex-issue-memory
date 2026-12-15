@@ -22,9 +22,13 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 RSCB_MC_SHADOW_POLICY_NAME = "rscb_mc_shadow"
+# Lock wait for the shadow insert: under another writer's lock the row is dropped
+# after this many milliseconds instead of holding the request for the 5 s default.
+SHADOW_WRITE_BUSY_TIMEOUT_MS = 50
 
-# Byte-for-byte the content of configs/rl/full_rscb_mc.json (the runtime cannot read
-# configs/, install.sh does not ship it). tests/test_rscb_mc_shadow_mode.py guards drift.
+# The same parameters as configs/rl/full_rscb_mc.json, as a parsed-JSON equal dict
+# (the runtime cannot read configs/, install.sh does not ship it).
+# tests/test_rscb_mc_shadow_mode.py guards drift by comparing the parsed dicts.
 RSCB_MC_PARAMETERS: dict[str, Any] = {
     "dataset_dir": "data/paper_seed",
     "enabled_features": [
@@ -200,6 +204,7 @@ def log_rscb_mc_shadow_decision(
             selected_score=float(policy_decision.score),
             risk_estimate=_as_float(metadata.get("risk_estimate")),
             retrieval_event_id=retrieval_event_id,
+            busy_timeout_ms=SHADOW_WRITE_BUSY_TIMEOUT_MS,
         )
     except Exception as exc:  # shadow work must never affect the match result
         _logger.warning(

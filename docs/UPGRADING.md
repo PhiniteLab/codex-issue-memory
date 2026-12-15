@@ -12,15 +12,29 @@ schema v14 to v15. The migration adds five tables (`experiment_runs`,
 `rl_storage_logging` in `app_metadata`. It alters no existing table and deletes
 no row.
 
-Migrations run automatically the first time the database is opened: on the first
-tool call of the MCP server, or by `issue-memory-maint init-db`. There is no
-down-migration. A database at v15 stays at v15 unless you restore a backup.
+Migrations run automatically whenever the store is initialized: on every tool
+call of the MCP server, and in every `issue-memory-maint` command that opens the
+store, for example `init-db`, `migrate-v2`, `schema-version`, `doctor` and
+`prune-retention`. Each of them upgrades the database (after the backup below)
+before it does its own work, so `schema-version` is not a read-only check. There
+is no down-migration. A database at v15 stays at v15 unless you restore a backup.
 
-Check the current version with:
+To read the version without upgrading, open the file read-only:
 
 ```bash
-issue-memory-maint schema-version
+python3 -c 'import sqlite3, sys; print(sqlite3.connect(f"file:{sys.argv[1]}?mode=ro", uri=True).execute("SELECT MAX(version) FROM schema_migrations").fetchone()[0])' /path/to/issue_memory.sqlite3
 ```
+
+`issue-memory-maint schema-version` prints the version after any pending
+migration has run.
+
+Processes that start at the same time on one database (several MCP servers, or a
+server and a maintenance command) take turns: the check, the backup and the
+migrations run under an exclusive lock on `<database>.migrate.lock` next to the
+database file, and each process re-reads the schema version once it holds the
+lock. The lock file stays in place; do not delete it while a process is running.
+The lock uses POSIX `flock`; on Windows there is no such lock, so start one
+process first and let it finish the upgrade.
 
 ## The automatic pre-migration backup
 
@@ -34,12 +48,23 @@ SQLite snapshot is taken with the same mechanism as `issue-memory-maint backup`:
 - the log line `Pre-migration backup of ... written to <path>` names the file.
 
 No backup is taken for a new, empty database or when the database is already up
-to date, so a normal restart writes no file.
+to date, so a normal restart writes no file. The backup is taken once per
+database state: if a migration fails after its backup was written, a retry
+(the next tool call or command) finds the verified backup whose manifest records
+the same database file contents, from-version and pending migrations, and reuses
+it instead of writing another one. A file that changed in any byte (including a
+WAL checkpoint) counts as a new state and gets a new backup.
 
 Routine backups prune the backup directory to the newest
 `ISSUE_MEMORY_LOCAL_BACKUP_KEEP` files (default 30), and the pre-migration
 snapshot is pruned like any other. Copy it somewhere else if you may need it
-later.
+later. The prune deletes only files named `issue_memory_<UTC timestamp>.sqlite3`
+(and their `.json` manifests), and never the live database, even when the backup
+directory is the database's own directory.
+
+`ISSUE_MEMORY_LOCAL_BACKUP_KEEP` must be 1 or more for an upgrade: with 0 no
+backup could be kept, so the upgrade is aborted with an error that names the
+setting, and the database stays at its old version.
 
 To find it after the fact, list the backups and look for the newest one whose
 `schema.current_version` is 14:
@@ -63,7 +88,8 @@ issue-memory-maint list-backups
    `restore-backup` refuses a file whose manifest checksum does not match. It
    first takes a safety backup of the current (v15) database, unless you pass
    `--no-safety-backup`.
-4. Run `issue-memory-maint schema-version` and confirm `current_version` is 14.
+4. With the old release installed, run `issue-memory-maint schema-version` and
+   confirm `current_version` is 14 (or use the read-only check above).
 
 Anything written after the upgrade is not in the v14 backup and is lost by the
 restore. The safety backup from step 3 keeps a copy of it.
@@ -75,13 +101,25 @@ a `PreMigrationBackupError` is raised:
 
 ```text
 Schema upgrade aborted: the pre-migration backup failed, so no migration was
-applied and the database <db path> is unchanged at schema v14. Backup attempted
-in <backup dir>: <cause>. ...
+applied and the database <db path> is unchanged at schema v14 (same tables and
+rows; SQLite may have switched its journal to WAL). Backup attempted in
+<backup dir>: <cause>. ...
 ```
 
-The database and its data are unchanged and still at the old version. Typical
-causes are an unwritable or full backup directory, or a configured
-`ISSUE_MEMORY_WINDOWS_BACKUP_TARGET` mirror that cannot be written. Fix the
-cause named in the message, then start again: the backup and the upgrade are
-retried together. Until then, every tool call of the MCP server fails with this
-error; nothing is served from a partly upgraded database.
+The database is logically unchanged and still at the old version: the same
+schema version, tables and rows. It is not guaranteed to be byte-identical:
+opening it may have switched its journal to WAL, or merged a leftover `-wal`
+file into the main file. Typical causes are an unwritable or full backup
+directory, or a configured `ISSUE_MEMORY_WINDOWS_BACKUP_TARGET` mirror that
+cannot be written. Fix the cause named in the message, then start again: the
+backup and the upgrade are retried together.
+
+If the backup directory itself cannot be created (for example a regular file
+already has its name, or its parent is not writable), the error is the operating
+system's (`FileExistsError`, `PermissionError`) rather than
+`PreMigrationBackupError`. It is raised before the check runs, and the database
+is unchanged in that case too.
+
+In server mode the MCP server process keeps running: every tool call returns
+this error until the cause is fixed, and the next tool call after the fix retries
+the backup and the upgrade. Nothing is served from a partly upgraded database.

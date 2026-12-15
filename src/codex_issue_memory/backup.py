@@ -5,12 +5,24 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 import json
+import os
+import re
 import shutil
 import sqlite3
 from typing import Any
 
 from .migrations import inspect_schema
 from .settings import Settings
+
+# The names ``create_backup`` writes; ``_prune`` never deletes a file not named so.
+_BACKUP_NAME = re.compile(r"issue_memory_\d{8}_\d{6}(?:_\d{6})?\.sqlite3")
+
+
+def _same_file(path: Path, other: Path) -> bool:
+    try:
+        return os.path.samefile(path, other)
+    except OSError:
+        return path.resolve() == other.resolve()
 
 
 def utc_stamp() -> str:
@@ -62,7 +74,12 @@ class BackupManager:
             return None
 
     def _write_manifest(
-        self, sqlite_path: Path, *, digest: str, created_at_utc: str
+        self,
+        sqlite_path: Path,
+        *,
+        digest: str,
+        created_at_utc: str,
+        pre_migration: dict[str, Any] | None = None,
     ) -> dict[str, Any]:
         manifest = {
             "created_at_utc": created_at_utc,
@@ -72,6 +89,8 @@ class BackupManager:
             "bytes": sqlite_path.stat().st_size,
             "hostname": self.settings.hostname,
         }
+        if pre_migration is not None:
+            manifest["pre_migration"] = pre_migration
         with sqlite3.connect(sqlite_path) as manifest_conn:
             manifest_conn.row_factory = sqlite3.Row
             manifest["schema"] = inspect_schema(manifest_conn)
@@ -79,7 +98,34 @@ class BackupManager:
         manifest_path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
         return manifest
 
-    def create_backup(self) -> BackupResult:
+    def source_fingerprint(self) -> str:
+        """SHA-256 over the live database file and its ``-wal`` file, if present."""
+        db_path = self.settings.db_path
+        wal_path = db_path.with_name(db_path.name + "-wal")
+        parts = [self._hash_file(db_path)]
+        if wal_path.exists():
+            parts.append(self._hash_file(wal_path))
+        return sha256("|".join(parts).encode("ascii")).hexdigest()
+
+    def find_pre_migration_backup(self, pre_migration: dict[str, Any]) -> Path | None:
+        """Return a verified backup of this database whose manifest records ``pre_migration``."""
+        if not self.settings.backup_dir.is_dir():
+            return None
+        for sqlite_path in self.settings.backup_dir.glob("issue_memory_*.sqlite3"):
+            if not _BACKUP_NAME.fullmatch(sqlite_path.name):
+                continue
+            manifest = self._load_manifest(sqlite_path) or {}
+            if (
+                manifest.get("pre_migration") == pre_migration
+                and manifest.get("source_db") == str(self.settings.db_path)
+                and manifest.get("sha256") == self._hash_file(sqlite_path)
+            ):
+                return sqlite_path
+        return None
+
+    def create_backup(
+        self, *, pre_migration: dict[str, Any] | None = None
+    ) -> BackupResult:
         self.settings.ensure_dirs()
         if not self.settings.db_path.exists():
             raise FileNotFoundError(f"Database not found: {self.settings.db_path}")
@@ -100,7 +146,12 @@ class BackupManager:
 
         digest = self._hash_file(local_path)
         created_at_utc = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
-        self._write_manifest(local_path, digest=digest, created_at_utc=created_at_utc)
+        self._write_manifest(
+            local_path,
+            digest=digest,
+            created_at_utc=created_at_utc,
+            pre_migration=pre_migration,
+        )
 
         mirror_path: Path | None = None
         if self.settings.windows_backup_target:
@@ -111,11 +162,16 @@ class BackupManager:
                 self._manifest_path(local_path), self._manifest_path(mirror_path)
             )
 
-        self._prune(self.settings.backup_dir, keep=self.settings.local_backup_keep)
+        self._prune(
+            self.settings.backup_dir,
+            keep=self.settings.local_backup_keep,
+            protect=self.settings.db_path,
+        )
         if self.settings.windows_backup_target:
             self._prune(
                 self.settings.windows_backup_target,
                 keep=self.settings.mirror_backup_keep,
+                protect=self.settings.db_path,
             )
 
         return BackupResult(
@@ -213,9 +269,19 @@ class BackupManager:
         }
 
     @staticmethod
-    def _prune(directory: Path, *, keep: int) -> None:
+    def _prune(directory: Path, *, keep: int, protect: Path) -> None:
+        """Delete all but the newest ``keep`` backups this manager wrote in ``directory``.
+
+        Only files named as ``create_backup`` names them are candidates, and the live
+        database ``protect`` never is, even when it sits in ``directory`` under such a
+        name; its ``-wal``/``-shm`` files never match the name.
+        """
         sqlite_files = sorted(
-            directory.glob("issue_memory_*.sqlite3"),
+            (
+                path
+                for path in directory.glob("issue_memory_*.sqlite3")
+                if _BACKUP_NAME.fullmatch(path.name) and not _same_file(path, protect)
+            ),
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
