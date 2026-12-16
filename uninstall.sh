@@ -9,7 +9,8 @@ Removes what install.sh set up and keeps your data:
 
   - the codex-issue-memory blocks in $CODEX_HOME/config.toml and AGENTS.md
     (everything else in those files is left as it is; timestamped backups of the
-    previous files are kept next to them)
+    previous files are kept next to them). When they cannot be removed, uninstall
+    stops there with exit status 1 and removes nothing else.
   - the crontab line tagged "# codex-issue-memory backup"
   - the install root, only when it holds the .codex-issue-memory-install marker
 
@@ -117,7 +118,11 @@ main() {
   STATE_ROOT="${STATE_ROOT:-$HOME/.local/state/codex-issue-memory}"
   BACKUP_ROOT="${BACKUP_ROOT:-$DATA_ROOT/backups}"
   CODEX_HOME="${CODEX_HOME:-$HOME/.codex}"
+  # The install's own interpreter has a TOML parser (tomli on Python 3.10); python3 may not.
   local python_bin="${PYTHON_BIN:-python3}"
+  if [[ -z "${PYTHON_BIN:-}" && -x "$INSTALL_ROOT/.venv/bin/python" ]]; then
+    python_bin="$INSTALL_ROOT/.venv/bin/python"
+  fi
 
   local target name install_canon
   for target in "$INSTALL_ROOT" "$DATA_ROOT" "$STATE_ROOT" "$BACKUP_ROOT"; do
@@ -150,9 +155,19 @@ main() {
       plan "remove the codex-issue-memory blocks from $CODEX_HOME/config.toml and AGENTS.md; planned changes:"
       reg_args+=(--dry-run)
     fi
+    # Deleting the install root while Codex is still registered would leave Codex starting a
+    # command that no longer exists, so a failure here stops the whole uninstall.
     if ! "$python_bin" "$script_dir/scripts/register_codex.py" "${reg_args[@]}"; then
-      echo "WARNING: the Codex files were not changed; remove the marked blocks by hand." >&2
-      failed=1
+      if [[ "$DRY_RUN" == "1" ]]; then
+        echo "[dry-run] the real run would stop here: the Codex files could not be unregistered (see above); nothing else would be removed." >&2
+      else
+        {
+          echo "ERROR: the Codex files could not be unregistered (see the message above), so uninstall stopped."
+          echo "  Nothing else was removed: the install root, the crontab line and your data are in place,"
+          echo "  and Codex still finds the server it is registered to. Fix the problem above, then rerun uninstall.sh."
+        } >&2
+      fi
+      return 1
     fi
   else
     echo "No Codex files at $CODEX_HOME; nothing to unregister."

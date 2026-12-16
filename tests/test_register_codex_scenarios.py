@@ -527,7 +527,7 @@ def test_without_a_toml_parser_an_unmarked_table_is_still_refused(
     home.seed(config=mine)
     before = home.snapshot()
     assert rc.main(home.args()) == 1
-    assert "outside" in capsys.readouterr().err
+    assert "TOML parser" in capsys.readouterr().err
     assert home.snapshot() == before
 
 
@@ -780,15 +780,6 @@ def test_config_without_any_table_gets_the_block_at_the_end(rc: ModuleType, home
     assert home.config.read_text(encoding="utf-8") == config
 
 
-def test_without_a_toml_parser_the_block_is_appended_at_the_end(
-    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    home.seed(config=USER_CONFIG)
-    monkeypatch.setattr(rc, "tomllib", None)
-    assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 0
-    assert home.config.read_text(encoding="utf-8") == USER_CONFIG + "\n" + _our_block(home, rc)
-
-
 @needs_toml
 @pytest.mark.parametrize("after", ["", "\n[profiles.later]\nmodel = \"x\"\n"], ids=["at-the-end", "user-table-after"])
 def test_reregister_moves_a_block_written_at_the_end_and_is_idempotent(
@@ -828,3 +819,239 @@ def test_a_table_another_tool_appends_lands_outside_the_block_and_nothing_gets_s
     assert _loads(home.config.read_text())["mcp_servers"]["added"] == {"command": "true"}
     assert home.cli("--remove", "--no-agents-md").returncode == 0
     assert home.config.read_text() == USER_CONFIG + '\n[mcp_servers.added]\ncommand = "true"\n'
+
+
+# ----------------------------------------------------------- hardening against concurrent and foreign edits
+
+
+def _registered(home: Home, config: str) -> str:
+    home.seed(config=config, agents=None)
+    result = home.cli("--no-agents-md")
+    assert result.returncode == 0, result.stderr
+    return home.config.read_text(encoding="utf-8")
+
+
+WITH_FOO = '# mine\nmodel = "gpt-5"\n\n[mcp_servers.foo]\ncommand = "foo"\n'
+WITH_PROFILE = '# mine\nmodel = "gpt-5"\n\n[profiles.mine]\nk = 1\n'
+
+
+@needs_toml
+def test_end_marker_lost_with_the_table_after_the_block_is_recovered(rc: ModuleType, home: Home) -> None:
+    # `codex mcp remove foo` deletes the table after our block together with the comment
+    # lines above its header: our closing notes and the END marker.
+    registered = _registered(home, WITH_FOO)
+    home.config.write_text(registered[: registered.index(rc.BLOCK_NOTES)])
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text() == '# mine\nmodel = "gpt-5"\n' + "\n" + _our_block(home, rc)
+    home.config.write_text(registered[: registered.index(rc.BLOCK_NOTES)])
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == '# mine\nmodel = "gpt-5"\n'
+
+
+@needs_toml
+def test_end_marker_lost_before_a_user_table_is_recovered(rc: ModuleType, home: Home) -> None:
+    # `codex mcp remove other` of a healed table: our notes and END go, the next table stays.
+    registered = _registered(home, WITH_PROFILE)
+    lost = registered.replace(rc.BLOCK_NOTES + END + "\n", "")
+    assert END not in lost and "[profiles.mine]" in lost
+    home.config.write_text(lost)
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text() == registered
+    home.config.write_text(lost)
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == WITH_PROFILE
+
+
+@needs_toml
+def test_a_hand_deleted_end_marker_keeps_our_closing_comments_in_the_block(rc: ModuleType, home: Home) -> None:
+    registered = _registered(home, WITH_PROFILE)
+    lost = registered.replace(END + "\n", "")
+    home.config.write_text(lost)
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text() == registered
+    home.config.write_text(lost)
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == WITH_PROFILE
+
+
+@needs_toml
+@pytest.mark.parametrize("op", [(), ("--remove",)], ids=["reinstall", "remove"])
+@pytest.mark.parametrize("shape", ["foreign-table-first", "foreign-key-at-the-end"])
+def test_a_lost_end_marker_is_not_recovered_around_content_that_is_not_ours(
+    rc: ModuleType, home: Home, op: tuple[str, ...], shape: str
+) -> None:
+    registered = _registered(home, WITH_PROFILE)
+    lost = registered.replace(rc.BLOCK_NOTES + END + "\n", "")
+    if shape == "foreign-table-first":
+        lost = lost.replace(BEGIN + "\n", BEGIN + '\n[profiles.work]\nmodel = "o3"\n')
+    else:
+        lost = lost.replace("\n[profiles.mine]", 'PATH = "/opt/custom/bin"\n\n[profiles.mine]')
+    home.config.write_text(lost)
+    before = home.snapshot()
+    result = home.cli("--no-agents-md", *op)
+    assert result.returncode == 1, result.stdout
+    assert home.snapshot() == before and home.leftovers() == []
+
+
+CONCURRENT = "\n[profiles.concurrent]\nk = 2\n"
+
+
+@needs_toml
+def test_rollback_leaves_a_file_another_program_wrote_after_our_write(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    home.seed(config=USER_CONFIG, agents=None)
+    real_check = rc.post_write_check
+
+    def another_writer_then_check(change: object) -> None:
+        with home.config.open("a", encoding="utf-8") as handle:
+            handle.write(CONCURRENT)  # another program saves right after our rename
+        real_check(change)
+
+    monkeypatch.setattr(rc, "post_write_check", another_writer_then_check)
+    assert rc.main(home.args("--skip-codex-check", "--no-agents-md")) == 1
+    assert home.config.read_text().endswith(CONCURRENT)
+    [backup] = home.backups()
+    assert backup.read_text() == USER_CONFIG
+    assert str(backup) in capsys.readouterr().err
+
+
+@needs_toml
+@pytest.mark.parametrize("existing", [USER_CONFIG, None], ids=["existing-file", "new-file"])
+def test_a_failed_codex_check_never_undoes_another_programs_write(
+    rc: ModuleType, home: Home, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, existing: str | None
+) -> None:
+    fake_bin = tmp_path / "fake-bin"
+    fake_bin.mkdir()
+    fake = fake_bin / "codex"
+    fake.write_text(f"#!/bin/sh\nprintf '{CONCURRENT}' >> \"$CODEX_HOME/config.toml\"\necho rejected >&2\nexit 1\n")
+    fake.chmod(0o755)
+    monkeypatch.setenv("PATH", f"{fake_bin}{os.pathsep}{os.environ['PATH']}")
+    home.seed(config=existing, agents=None)
+    assert rc.main(home.args("--no-agents-md")) == 1
+    assert home.config.read_text().endswith(CONCURRENT)
+    if existing is not None:
+        [backup] = home.backups()
+        assert backup.read_text() == existing
+
+
+@pytest.mark.parametrize("existing", [USER_CONFIG, None], ids=["existing-file", "no-file"])
+def test_without_a_toml_parser_registration_writes_nothing(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], existing: str | None
+) -> None:
+    home.seed(config=existing, agents="# agents\n")
+    monkeypatch.setattr(rc, "tomllib", None)
+    before = home.snapshot()
+    assert rc.main(home.args("--skip-codex-check")) == 1
+    assert "TOML parser" in capsys.readouterr().err
+    assert home.snapshot() == before and home.backups() == [] and home.leftovers() == []
+
+
+@needs_toml
+@pytest.mark.parametrize(
+    "config",
+    [
+        pytest.param("own-env-key", id="setting-in-our-env"),
+        pytest.param(f'[profiles.notes]\ntext = """\n{BEGIN}\nkeep this user text\n{END}\n"""\n', id="markers-in-a-string"),
+    ],
+)
+def test_without_a_toml_parser_remove_writes_nothing(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch, config: str
+) -> None:
+    if config == "own-env-key":
+        registered = _registered(home, USER_CONFIG)
+        config = registered.replace("[mcp_servers.issue_memory.env]\n", '[mcp_servers.issue_memory.env]\nPATH = "/opt/custom/bin"\n')
+    home.seed(config=config, agents=None)
+    monkeypatch.setattr(rc, "tomllib", None)
+    before = home.snapshot()
+    assert rc.main(home.args("--remove", "--no-agents-md")) == 1
+    assert home.snapshot() == before
+
+
+def test_without_a_toml_parser_remove_still_cleans_agents_md_when_there_is_no_config(
+    rc: ModuleType, home: Home, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    home.seed(config=None, agents="# agents\n\n" + rc.agents_block())
+    monkeypatch.setattr(rc, "tomllib", None)
+    assert rc.main(home.args("--remove")) == 0
+    assert home.agents.read_text() == "# agents\n"
+    assert not home.config.exists()
+
+
+OUR_SUB_TABLE_SPELLINGS = {
+    "quoted-root-key": '["mcp_servers".issue_memory.extra]\nfoo = 1\n',
+    "escaped-server-name": '[mcp_servers."issue_mem\\u006fry".extra]\nfoo = 1\n',
+    "array-of-tables": "[[mcp_servers.issue_memory.x]]\nfoo = 1\n",
+}
+
+
+@needs_toml
+@pytest.mark.parametrize("op", [(), ("--remove",)], ids=["reinstall", "remove"])
+@pytest.mark.parametrize("name", list(OUR_SUB_TABLE_SPELLINGS))
+def test_a_sub_table_of_our_server_in_any_spelling_stops_the_run(
+    rc: ModuleType, home: Home, op: tuple[str, ...], name: str
+) -> None:
+    # It is a setting inside our own server, so it is neither moved out nor deleted.
+    _registered(home, USER_CONFIG)
+    _as_codex_appends(home, rc, OUR_SUB_TABLE_SPELLINGS[name])
+    before = home.snapshot()
+    result = home.cli("--no-agents-md", *op)
+    assert result.returncode == 1, result.stdout
+    assert "between the codex-issue-memory markers" in result.stderr
+    assert home.snapshot() == before and home.leftovers() == []
+
+
+FOREIGN_LOOK_ALIKES = {
+    "dotted-server-name": '[mcp_servers."issue_memory.x"]\ncommand = "x"\n',
+    "our-env-header-in-a-string": '[mcp_servers.other]\ndescription = """\n[mcp_servers.issue_memory.env]\n"""\n',
+    "our-header-in-a-string": '[mcp_servers.other]\ndescription = """\n[mcp_servers.issue_memory]\n"""\n',
+}
+
+
+@needs_toml
+@pytest.mark.parametrize("name", list(FOREIGN_LOOK_ALIKES))
+def test_a_foreign_table_that_only_looks_like_ours_is_moved_out_and_kept(rc: ModuleType, home: Home, name: str) -> None:
+    foreign = FOREIGN_LOOK_ALIKES[name]
+    _registered(home, NO_TABLE_CONFIG)
+    _as_codex_appends(home, rc, foreign)
+    result = home.cli("--no-agents-md")
+    assert result.returncode == 0, result.stderr
+    assert home.config.read_text() == NO_TABLE_CONFIG + "\n" + _our_block(home, rc) + "\n" + foreign
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == NO_TABLE_CONFIG + "\n" + foreign
+
+
+@needs_toml
+def test_our_closing_comments_stay_in_the_block_when_a_table_sits_after_them(rc: ModuleType, home: Home) -> None:
+    registered = _registered(home, NO_TABLE_CONFIG)
+    foreign = '[mcp_servers.a]\ncommand = "a"\n'
+    home.config.write_text(registered.replace(END, foreign + END))
+    assert home.cli("--no-agents-md").returncode == 0
+    assert home.config.read_text() == registered + "\n" + foreign
+    home.config.write_text(registered.replace(END, foreign + END))
+    assert home.cli("--remove", "--no-agents-md").returncode == 0
+    assert home.config.read_text() == NO_TABLE_CONFIG + "\n" + foreign
+
+
+@pytest.mark.parametrize("op", [(), ("--remove",)], ids=["reinstall", "remove"])
+def test_a_user_line_inside_our_agents_block_stops_the_run(home: Home, op: tuple[str, ...]) -> None:
+    home.seed(config=USER_CONFIG, agents="# agents\n")
+    assert home.cli().returncode == 0
+    text = home.agents.read_text()
+    home.agents.write_text(text.replace(A_END, "USER: never push on Fridays.\n" + A_END))
+    before = home.snapshot()
+    result = home.cli(*op)
+    assert result.returncode == 1, result.stdout
+    assert "AGENTS.md" in result.stderr
+    assert home.snapshot() == before and home.leftovers() == []
+
+
+def test_an_agents_block_from_an_earlier_version_is_still_replaced_and_removed(rc: ModuleType, home: Home) -> None:
+    # Versions up to 0.0.5 wrote the same block without the untrusted-data line.
+    old = "".join(line for line in rc.agents_block().splitlines(keepends=True) if rc.UNTRUSTED_MEMORY_SENTENCE not in line)
+    home.seed(config=USER_CONFIG, agents="# agents\n\n" + old)
+    assert home.cli().returncode == 0
+    assert home.agents.read_text() == "# agents\n\n" + rc.agents_block()
+    home.agents.write_text("# agents\n\n" + old)
+    assert home.cli("--remove").returncode == 0
+    assert home.agents.read_text() == "# agents\n"

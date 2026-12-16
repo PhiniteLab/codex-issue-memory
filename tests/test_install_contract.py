@@ -761,3 +761,69 @@ def test_a_failing_tool_exits_1_not_with_its_own_status(w: World) -> None:
     failing.chmod(0o755)
     result = w.install_cmd(PYTHON_BIN=str(failing))
     assert result.returncode == 1 and "failed step" in result.stderr
+
+
+# ----------------------------------------------------------- hardening against concurrent and foreign edits
+
+USER_CRON = "0 1 * * * /usr/bin/user-job-one\n30 2 * * * /usr/bin/user-job-two\n"
+
+
+def crontab_writes(w: World) -> list[str]:
+    return [line for line in w.cron_calls().splitlines() if line == "crontab -"]
+
+
+def test_uninstall_keeps_everything_when_the_codex_files_cannot_be_unregistered(w: World) -> None:
+    w.seed_codex()
+    assert w.install_cmd("--register-codex", "--enable-backup").returncode == 0
+    config = w.codex / "config.toml"
+    config.write_text(config.read_text() + "\n" + BEGIN + "\n")  # a stray marker: unregistering refuses
+    before, cron_before = w.everything(), w.cron_state.read_text()
+    result = w.uninstall_cmd("--purge-data")
+    assert result.returncode == 1
+    assert "Nothing else was removed" in result.stderr
+    assert w.everything() == before and w.cron_state.read_text() == cron_before
+
+
+def test_a_crontab_that_cannot_be_read_is_never_replaced(w: World) -> None:
+    w.cron_state.write_text(USER_CRON)
+    stub = w.tools / "crontab"
+    stub.write_text(CRONTAB_STUB.replace(
+        'cat "$CRON_STATE"; else', 'echo "crontab: cannot open crontab: Resource temporarily unavailable" >&2; exit 1; else'
+    ))  # fmt: skip
+    result = w.install_cmd("--enable-backup")
+    assert result.returncode == 3 and "could not read the current crontab" in result.stderr
+    assert w.cron_state.read_text() == USER_CRON and crontab_writes(w) == []
+
+
+def test_the_previous_crontab_is_saved_before_it_is_replaced(w: World) -> None:
+    w.cron_state.write_text(USER_CRON)
+    assert w.install_cmd("--enable-backup").returncode == 0
+    lines = w.cron_state.read_text().splitlines()
+    assert lines[:2] == USER_CRON.splitlines() and lines[2].endswith(TAG)
+    [saved] = (w.state / "log").glob("crontab.codex-issue-memory.bak.*")
+    assert saved.read_text() == USER_CRON
+    assert w.install_cmd("--enable-backup").returncode == 0  # unchanged: no second copy, no write
+    assert len(list((w.state / "log").glob("crontab.codex-issue-memory.bak.*"))) == 1
+    assert len(crontab_writes(w)) == 1
+
+
+@pytest.mark.parametrize("char", ["$", "`", '"', "\\", ";", "&", "|", "<", ">", "'"])
+def test_a_root_path_the_cron_shell_would_parse_is_refused(w: World, char: str) -> None:
+    result = w.install_cmd("--enable-backup", STATE_ROOT=str(w.world / f"st{char}(touch PWNED)"))
+    assert result.returncode == 3 and "Refusing to add the cron entry" in result.stderr
+    assert crontab_writes(w) == [] and not w.cron_state.exists()
+
+
+@pytest.mark.skipif(os.geteuid() == 0, reason="root can list any directory")
+@pytest.mark.parametrize("var", ["DATA_ROOT", "INSTALL_ROOT"])
+def test_a_non_empty_root_that_cannot_be_listed_is_refused(w: World, var: str) -> None:
+    unlistable = w.world / "unlistable"
+    unlistable.mkdir(parents=True)
+    (unlistable / "thesis.tex").write_text("mine")
+    unlistable.chmod(0o300)
+    try:
+        result = w.install_cmd(**{var: str(unlistable)})
+    finally:
+        unlistable.chmod(0o700)
+    assert result.returncode == 1 and "Refusing to install" in result.stderr
+    assert sorted(p.name for p in unlistable.iterdir()) == ["thesis.tex"]

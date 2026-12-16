@@ -7,7 +7,8 @@ user wrote around it is kept byte for byte. Before anything is written the
 script checks the current files and the candidate result, and it refuses to
 change a file it cannot reason about:
 
-* the existing ``config.toml`` must be valid TOML;
+* a TOML parser is required (Python 3.11+, or the ``tomli`` package) whenever
+  ``config.toml`` is read or written, and the existing file must be valid TOML;
 * each file must carry either no marker pair or exactly one, in order; a marker
   counts only as a whole line of its own (in ``config.toml``: a comment line, not a
   line inside a multi-line string);
@@ -20,12 +21,19 @@ change a file it cannot reason about:
   and its sub-tables) and nothing else of ours; a WHOLE table of another tool after them
   (what ``codex mcp add`` appends) counts as outside the block: registering or removing
   puts the END marker right after our tables and keeps that table byte for byte after it.
-  A foreign table before ours, or a foreign line inside our tables, stops the run;
+  A foreign table before ours, or a foreign line inside our tables, stops the run. Tables
+  are told apart by their parsed key path, so ``["mcp_servers".issue_memory.x]`` is ours;
+* an END marker deleted by ``codex mcp add``/``remove`` (which drop the comment lines above
+  the table they replace or remove) is put back after our last table, when deleting the
+  block that way provably leaves every other setting as it was;
+* the marked block of ``AGENTS.md`` may hold only lines this installer writes there;
 * a file changed by another program while the script runs is not overwritten.
 
 Writes are atomic (temporary file in the same directory, fsync, rename), the
 previous file is kept as ``<name>.codex-issue-memory.bak.<UTC>``, and any failure
-after the first write puts the original bytes back.
+after the first write puts the original bytes back, but only into a file that still
+holds exactly what this script wrote; a file another program wrote since is left as it
+is, and its previous copy is kept.
 
 Exit codes: 0 success, 1 refused or failed (files left as they were), 2 usage.
 """
@@ -46,7 +54,7 @@ import tempfile
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Iterator
 
 try:  # Python 3.11+
     import tomllib  # pyright: ignore[reportMissingImports]
@@ -207,10 +215,10 @@ def insert_config_block(text: str, block: str) -> str:
     goes after the top-level keys. The comment lines directly above that header stay with
     it, below the block. A line starting with ``[`` is a header only if inserting there
     leaves every other setting as it was (a bracket line inside a multi-line string or
-    array is not). Without a TOML parser or a table the block goes at the end.
+    array is not). Without a table the block goes at the end.
     """
-    if tomllib is not None and text:
-        base = tomllib.loads(text)
+    if text:
+        base = parse_toml(text, "config.toml")
         for match in re.finditer(r"^[ \t]*\[", text, re.MULTILINE):
             for start in (_comment_run_start(text, match.start()), match.start()):
                 trial = text[:start] + block + "\n" + text[start:]
@@ -219,23 +227,24 @@ def insert_config_block(text: str, block: str) -> str:
     return text + "\n" + block if text else block
 
 
-def parse_toml(text: str, what: str) -> dict[str, Any] | None:
-    """Parse TOML; None when no parser is available, RegistrationError when invalid."""
+NO_TOML_PARSER = (
+    "no TOML parser is available (Python 3.11+ has one; on Python 3.10 install the tomli "
+    "package, or run this script with the install's .venv/bin/python), so config.toml cannot "
+    "be checked. Nothing was changed."
+)
+
+
+def parse_toml(text: str, what: str) -> dict[str, Any]:
+    """Parse TOML; RegistrationError when no parser is available or the text is invalid."""
     if tomllib is None:
-        return None
+        raise RegistrationError(NO_TOML_PARSER)
     try:
         return tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
         raise RegistrationError(f"{what} is not valid TOML ({exc}). Nothing was changed.") from exc
 
 
-# Without a TOML parser only the table-header spelling can be recognised.
-_SERVER_HEADER = re.compile(r"^\s*\[\s*mcp_servers\s*\.\s*[\"']?issue_memory[\"']?\s*[.\]]", re.MULTILINE)
-
-
-def _has_server(data: dict[str, Any] | None, text: str = "") -> bool:
-    if data is None:
-        return bool(_SERVER_HEADER.search(text))
+def _has_server(data: dict[str, Any]) -> bool:
     servers = data.get("mcp_servers")
     return isinstance(servers, dict) and SERVER_NAME in servers
 
@@ -248,7 +257,6 @@ BLOCK_NOTES = """\
 # Do not set ISSUE_MEMORY_SERVER_OWNER_KEY to a static literal in config.toml.
 """
 
-_OUR_HEADER = re.compile(r"^[ \t]*\[[ \t]*mcp_servers[ \t]*\.[ \t]*[\"']?issue_memory[\"']?[ \t]*[.\]]")
 _LINES = re.compile(r"[^\n]*\n|[^\n]+")
 _NOT_OURS = (
     "config.toml holds something between the codex-issue-memory markers that this installer "
@@ -258,44 +266,111 @@ _NOT_OURS = (
 )
 
 
+def _header_path(line: str) -> list[str] | None:
+    """The key path a table header line names (``[a . "b".c]`` and ``[[a.b.c]]``: a, b, c)."""
+    assert tomllib is not None
+    try:
+        node: Any = tomllib.loads(line + "\n")
+    except tomllib.TOMLDecodeError:
+        return None
+    path: list[str] = []
+    while True:
+        if isinstance(node, list) and node:  # an array of tables
+            node = node[-1]
+        if not isinstance(node, dict) or len(node) != 1:
+            return path
+        key, node = next(iter(node.items()))
+        path.append(key)
+
+
+def _table_headers(text: str, start: int, end: int) -> Iterator[tuple[int, bool]]:
+    """Yield the position and ownership of each table header line in ``text[start:end]``.
+
+    A line starting with ``[`` is a header only when the text before it is complete TOML (a
+    line inside a multi-line string or array is not). The table is ours when its parsed key
+    path starts with ``mcp_servers.issue_memory``, however the keys are quoted or spaced.
+    """
+    assert tomllib is not None
+    for match in re.finditer(r"^[ \t]*\[[^\n]*", text[start:end], re.MULTILINE):
+        at = start + match.start()
+        try:
+            tomllib.loads(text[:at])
+        except tomllib.TOMLDecodeError:
+            continue
+        path = _header_path(match.group())
+        yield at, path is not None and path[:2] == ["mcp_servers", SERVER_NAME]
+
+
+def restore_end_marker(text: str) -> str:
+    """Put back the END marker that ``codex mcp add``/``remove`` deleted, when that is safe.
+
+    Codex keeps the comment lines above a table header with that table, so replacing or
+    removing the table right after our block deletes our closing notes and the END marker
+    too. With one BEGIN marker and no END, the block is taken to end after the last setting
+    of the run of our own tables that starts right after BEGIN. That span is accepted only
+    when deleting it leaves exactly the other settings of the file; otherwise ``text`` is
+    returned as it is and the missing-marker refusal stands.
+    """
+    begins = _marker_lines(text, CONFIG_BEGIN, True)
+    if len(begins) != 1 or _marker_lines(text, CONFIG_END, True):
+        return text
+    start, after_begin = begins[0]
+    headers = _table_headers(text, after_begin, len(text))
+    first = next(headers, None)
+    if first is None or not first[1]:
+        return text
+    finish = next((at for at, ours in headers if not ours), len(text))
+    notes = BLOCK_NOTES.splitlines()
+    while finish > after_begin:  # blank and comment lines above the next table are not ours,
+        previous = text.rfind("\n", 0, finish - 1) + 1  # except our own closing notes
+        line = text[previous:finish].strip()
+        if (line and not line.startswith("#")) or line in notes:
+            break
+        finish = previous
+    if parse_toml(text[:start] + text[finish:], "config.toml") != _drop_server(parse_toml(text, "config.toml")):
+        return text
+    eol = "\r\n" if text[start:after_begin].endswith("\r\n") else "\n"
+    head = text[:finish] if text[:finish].endswith("\n") else text[:finish] + eol
+    return head + CONFIG_END + eol + text[finish:]
+
+
 def settle_foreign_tables(text: str) -> str:
     """Move whole foreign tables out of the marked block, to just after its END marker.
 
-    A table another tool appended after our tables (its header is not
-    ``[mcp_servers.issue_memory...]``) is not ours, however it came to sit between the
-    markers. It is kept byte for byte, with the blank and comment lines directly above its
-    header; the closing comments of our block (``BLOCK_NOTES``) stay with the block. Raises
-    when a foreign table comes before our tables or between them, or without a TOML parser.
+    A table another tool appended after our tables (its parsed header is not
+    ``mcp_servers.issue_memory`` or below it) is not ours, however it came to sit between
+    the markers. It is kept byte for byte, with the blank and comment lines directly above
+    its header; the closing comments of our block (``BLOCK_NOTES``) stay with the block.
+    Raises when a foreign table comes before our tables or between them.
     """
     span = find_block(text, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     if span is None:
         return text
     block = text[span[0] : span[1]]
     seen_ours, foreign_at = False, None
-    for header in re.finditer(r"^[ \t]*\[[^\n]*", block, re.MULTILINE):
-        ours = _OUR_HEADER.match(header.group()) is not None
+    for at, ours in _table_headers(text, span[0], span[1]):
         if foreign_at is None and not ours and not seen_ours:
             raise RegistrationError(_NOT_OURS.format(why="a foreign table comes before our tables"))
         if foreign_at is None and not ours:
-            foreign_at = header.start()
+            foreign_at = at - span[0]
         elif foreign_at is None:
             seen_ours = True
         elif ours:
             raise RegistrationError(_NOT_OURS.format(why="a foreign table sits between our tables"))
     if foreign_at is None:
         return text
-    if tomllib is None:
-        raise RegistrationError(_NOT_OURS.format(why="a foreign table (no TOML parser to check the move)"))
+    notes = BLOCK_NOTES.splitlines()
     start = foreign_at  # take the blank and comment lines directly above the header along
-    while start > 0:
+    while start > 0:  # but not our closing notes: they stay in the block
         previous = block.rfind("\n", 0, start - 1) + 1
         line = block[previous:start]
-        if previous == 0 or not (line.strip("\r\n") == "" or line.lstrip(" \t").startswith("#")):
+        if previous == 0 or line.rstrip("\r\n") in notes:
+            break
+        if not (line.strip("\r\n") == "" or line.lstrip(" \t").startswith("#")):
             break
         start = previous
     end = block.rindex(CONFIG_END)
     foreign = _LINES.findall(block[start:end])
-    notes = BLOCK_NOTES.splitlines()
     kept = ""
     if len(foreign) > len(notes) and [ln.rstrip("\r\n") for ln in foreign[-len(notes) :]] == notes:
         kept, foreign = "".join(foreign[-len(notes) :]), foreign[: -len(notes)]
@@ -305,10 +380,8 @@ def settle_foreign_tables(text: str) -> str:
     return text[: span[0]] + block[:start] + kept + block[end:] + moved + text[span[1] :]
 
 
-def _drop_server(data: dict[str, Any] | None) -> dict[str, Any] | None:
+def _drop_server(data: dict[str, Any]) -> dict[str, Any]:
     """``data`` without our server (and without an ``mcp_servers`` table left empty by that)."""
-    if data is None:
-        return None
     servers = data.get("mcp_servers")
     if not isinstance(servers, dict) or SERVER_NAME not in servers:
         return data
@@ -319,8 +392,8 @@ def _drop_server(data: dict[str, Any] | None) -> dict[str, Any] | None:
     return out
 
 
-def _check_only_our_settings_changed(old: dict[str, Any] | None, new_text: str) -> None:
-    if old is not None and _drop_server(parse_toml(new_text, "the new config.toml")) != _drop_server(old):
+def _check_only_our_settings_changed(old: dict[str, Any], new_text: str) -> None:
+    if _drop_server(parse_toml(new_text, "the new config.toml")) != _drop_server(old):
         raise RegistrationError(
             "internal error: the new config.toml would change settings other than "
             "[mcp_servers.issue_memory]. Nothing was changed."
@@ -338,22 +411,18 @@ def check_block_is_ours(text: str, span: tuple[int, int] | None) -> None:
         return
     inner = text[span[0] : span[1]]
     data = parse_toml(inner, "the codex-issue-memory block in config.toml")
-    if data is None:  # no parser: only the table headers can be checked
-        headers = {line.strip() for line in inner.splitlines() if line.lstrip().startswith("[")}
-        ours = headers <= {f"[mcp_servers.{SERVER_NAME}]", f"[mcp_servers.{SERVER_NAME}.env]"}
-    else:
-        servers = data.get("mcp_servers", {})
-        server = servers.get(SERVER_NAME, {}) if isinstance(servers, dict) else None
-        env = server.get("env", {}) if isinstance(server, dict) else None
-        ours = (
-            set(data) <= {"mcp_servers"}
-            and isinstance(servers, dict)
-            and set(servers) <= {SERVER_NAME}
-            and isinstance(server, dict)
-            and all(key == "env" or not isinstance(value, dict) for key, value in server.items())
-            and set(server) - {"env"} <= _our_server_keys()
-            and (not isinstance(env, dict) or all(k.startswith("ISSUE_MEMORY_") and not isinstance(v, dict) for k, v in env.items()))
-        )
+    servers = data.get("mcp_servers", {})
+    server = servers.get(SERVER_NAME, {}) if isinstance(servers, dict) else None
+    env = server.get("env", {}) if isinstance(server, dict) else None
+    ours = (
+        set(data) <= {"mcp_servers"}
+        and isinstance(servers, dict)
+        and set(servers) <= {SERVER_NAME}
+        and isinstance(server, dict)
+        and all(key == "env" or not isinstance(value, dict) for key, value in server.items())
+        and set(server) - {"env"} <= _our_server_keys()
+        and (not isinstance(env, dict) or all(k.startswith("ISSUE_MEMORY_") and not isinstance(v, dict) for k, v in env.items()))
+    )
     if not ours:
         raise RegistrationError(
             _NOT_OURS.format(why="a setting that is not ours sits inside [mcp_servers.issue_memory] or its .env")
@@ -370,12 +439,12 @@ def _our_server_keys() -> set[str]:
 def build_config_text(old: str, block: str) -> str:
     """Return the candidate config.toml for an install, or raise before any write."""
     old_data = parse_toml(old, "the existing config.toml")
-    settled = settle_foreign_tables(old)
+    settled = settle_foreign_tables(restore_end_marker(old))
     span = find_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     check_block_is_ours(settled, span)
     outside = remove_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     outside_data = parse_toml(outside, "config.toml outside the codex-issue-memory markers")
-    if _has_server(outside_data, outside):
+    if _has_server(outside_data):
         raise RegistrationError(
             "config.toml already defines [mcp_servers.issue_memory] outside the "
             "codex-issue-memory markers. This installer will not overwrite or duplicate a "
@@ -383,7 +452,7 @@ def build_config_text(old: str, block: str) -> str:
             "(or delete it and let this installer write it), then rerun."
         )
     candidate = insert_config_block(outside, block)
-    if tomllib is not None and not _has_server(parse_toml(candidate, "the new config.toml")):
+    if not _has_server(parse_toml(candidate, "the new config.toml")):
         raise RegistrationError("internal error: the new config.toml lacks the issue_memory table.")
     _check_only_our_settings_changed(old_data, candidate)
     return candidate
@@ -391,11 +460,16 @@ def build_config_text(old: str, block: str) -> str:
 
 def build_config_removal(old: str) -> str:
     old_data = parse_toml(old, "the existing config.toml")
-    settled = settle_foreign_tables(old)
+    settled = settle_foreign_tables(restore_end_marker(old))
     check_block_is_ours(settled, find_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True))
     candidate = remove_block(settled, CONFIG_BEGIN, CONFIG_END, "config.toml", is_toml=True)
     if candidate != old:
-        parse_toml(candidate, "config.toml after removing the block")
+        if _has_server(parse_toml(candidate, "config.toml after removing the block")):
+            raise RegistrationError(
+                "config.toml defines part of [mcp_servers.issue_memory] outside the "
+                "codex-issue-memory markers, and removing the block would leave it behind. "
+                "Nothing was changed. Remove that part by hand, then rerun."
+            )
         _check_only_our_settings_changed(old_data, candidate)
     return candidate
 
@@ -437,6 +511,27 @@ ISSUE_MEMORY_ENABLE_CALIBRATION_PROFILE = {q("1")}
 ISSUE_MEMORY_CALIBRATION_PROFILE_PATH = {q(state_root / "calibration_profile.json")}
 {BLOCK_NOTES}{CONFIG_END}
 """
+
+
+def check_agents_block_is_ours(text: str) -> None:
+    """Refuse when the marked block of AGENTS.md holds a line this installer does not write.
+
+    Replacing or removing the block deletes everything inside it. Every line of
+    ``agents_block()`` is accepted, which also covers the block of earlier versions (their
+    lines are a subset). A line dropped from ``agents_block()`` later must stay accepted
+    here, or upgrades over an older block refuse.
+    """
+    span = find_block(text, AGENTS_BEGIN, AGENTS_END, "AGENTS.md")
+    if span is None:
+        return
+    ours = {line.rstrip("\r") for line in agents_block().split("\n")}
+    foreign = [line for line in text[span[0] : span[1]].split("\n") if line.rstrip("\r") not in ours]
+    if foreign:
+        raise RegistrationError(
+            "AGENTS.md holds a line between the codex-issue-memory markers that this installer "
+            f"did not write ({foreign[0].rstrip()!r}). Nothing was changed. Move it out of the block "
+            f"(above the '{AGENTS_BEGIN}' line or below the '{AGENTS_END}' line), then rerun."
+        )
 
 
 def agents_block() -> str:
@@ -566,20 +661,24 @@ def run_codex_check(codex_home: Path) -> None:
         raise RegistrationError(f"`codex mcp get {SERVER_NAME}` rejected the new config: {detail}")
 
 
-def _check_unchanged(change: Change) -> None:
-    """Refuse to replace a file that another program changed since it was read."""
+def _check_holds(path: Path, expected: bytes | None) -> None:
+    """Raise unless ``path`` holds exactly ``expected`` (None: the file does not exist)."""
     try:
-        current: bytes | None = change.path.read_bytes()
+        current: bytes | None = path.read_bytes()
     except FileNotFoundError:
         current = None
-    if current != change.old:
+    if current != expected:
         raise RegistrationError(
-            f"{change.path} was changed by another program while this script ran. "
+            f"{path} was changed by another program while this script ran. "
             "It was not overwritten. Rerun when nothing else is writing it."
         )
 
 
 def _rollback(changes: list[Change]) -> None:
+    """Undo this run's writes, each only while the file still holds exactly what was written.
+
+    A file another program wrote since is left as it is, and its previous copy is kept.
+    """
     for change in reversed(changes):
         if not change.written:
             if change.backup is not None:
@@ -587,10 +686,23 @@ def _rollback(changes: list[Change]) -> None:
                     change.backup.unlink()
             continue
         try:
+            _check_holds(change.path, change.new)
             if change.old is None:
                 change.path.unlink()
             else:
-                atomic_write(change.path, change.old, change.default_mode)
+                atomic_write(
+                    change.path, change.old, change.default_mode, lambda c=change: _check_holds(c.path, c.new)
+                )
+        except RegistrationError:
+            print(
+                f"register_codex: {change.path} was changed by another program after this script "
+                "wrote it, so it was left as it is; "
+                + (f"the file before this run is kept at {change.backup}." if change.backup
+                   else "it did not exist before this run.")
+                + " Check it, then rerun.",
+                file=sys.stderr,
+            )  # fmt: skip
+            continue
         except OSError as exc:
             print(
                 f"register_codex: could not restore {change.path}: {exc}"
@@ -612,7 +724,7 @@ def apply_changes(changes: list[Change], codex_home: Path, check_codex: bool) ->
             if change.old is not None:
                 change.backup = make_backup(change.path)
             atomic_write(
-                change.path, change.new, change.default_mode, lambda c=change: _check_unchanged(c)
+                change.path, change.new, change.default_mode, lambda c=change: _check_holds(c.path, c.old)
             )
             change.written = True
             post_write_check(change)
@@ -686,6 +798,7 @@ def plan_changes(args: argparse.Namespace, parser: argparse.ArgumentParser) -> l
             new = build_config_removal(config_old)
             changes.append(Change(config_path, config_old.encode(), new.encode(), 0o600, True))
         if agents_old is not None and not args.no_agents_md:
+            check_agents_block_is_ours(agents_old)
             new = remove_block(agents_old, AGENTS_BEGIN, AGENTS_END, "AGENTS.md")
             changes.append(Change(agents_path, agents_old.encode(), new.encode(), 0o644, False))
         return changes
@@ -704,6 +817,7 @@ def plan_changes(args: argparse.Namespace, parser: argparse.ArgumentParser) -> l
         Change(config_path, None if config_old is None else config_old.encode(), config_new.encode(), 0o600, True)
     )
     if not args.no_agents_md:
+        check_agents_block_is_ours(agents_old or "")
         agents_new = splice_block(agents_old or "", AGENTS_BEGIN, AGENTS_END, agents_block(), "AGENTS.md")
         changes.append(
             Change(agents_path, None if agents_old is None else agents_old.encode(), agents_new.encode(), 0o644, False)
@@ -716,12 +830,6 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     codex_home = Path(args.codex_home).expanduser().resolve()
     try:
-        if tomllib is None:
-            print(
-                "register_codex: warning: no TOML parser (Python < 3.11 without tomli); "
-                "config.toml is not validated.",
-                file=sys.stderr,
-            )
         changes = plan_changes(args, parser)
         if args.dry_run:
             for change in changes:

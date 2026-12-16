@@ -70,7 +70,7 @@ scheduling backups are separate, explicit choices.
 | `--dry-run` | Print every action the installer would take (directories, copy, venv, `config/install.env`, database, Codex files, cron line) and write nothing. With an existing database it also prints the read-only schema check. |
 | `--register-codex` | Add the `issue_memory` MCP server to `$CODEX_HOME/config.toml` and a short workflow block to `$CODEX_HOME/AGENTS.md`. |
 | `--no-agents-md` | With `--register-codex`, leave `AGENTS.md` alone. |
-| `--enable-backup` | Add one crontab line (ending in the tag `# codex-issue-memory backup`) that runs `scripts/run_backup.sh`. A rerun replaces only the line that ends in that tag. An install or state path that holds a newline or a `%` is refused, because cron would split or rewrite the line. |
+| `--enable-backup` | Add one crontab line (ending in the tag `# codex-issue-memory backup`) that runs `scripts/run_backup.sh`. A rerun replaces only the line that ends in that tag, and the previous crontab is first saved to `$STATE_ROOT/log/crontab.codex-issue-memory.bak.<UTC timestamp>.<suffix>`. A crontab that cannot be read (any `crontab -l` failure other than "no crontab") is never replaced. An install or state path that holds a newline or one of `$` `` ` `` `"` `\` `;` `&` `\|` `<` `>` `'` `%` is refused, because cron or the shell it starts would split the line or run part of the path as a command; `scripts/install_cron.sh` then exits 2. |
 | `--help` | Show the usage text. |
 
 An unknown argument prints the usage text and exits with status 2 before anything is written.
@@ -107,10 +107,13 @@ backtick, a quote or a newline is read back exactly and never runs as a command.
 
 - the `issue_memory` table is written inside a `# >>> codex-issue-memory >>>` / `# <<< codex-issue-memory <<<` block, so the rest of your `config.toml` is kept byte for byte; the block goes before the first table header of the file (after the top-level keys; comment lines directly above that header stay with it), so `codex mcp add` puts a new server after your other `[mcp_servers.*]` tables, outside the markers; a file with no table gets the block at its end, and registering again moves a block written at the end of the file to the new place
 - an existing `[mcp_servers.issue_memory]` table outside that block aborts the registration with a message; nothing is changed (there is no `--force`; rename or remove your table first)
+- a TOML parser is needed to read or write `config.toml`: Python 3.11 or later, or the `tomli` package on Python 3.10 (the install's own `.venv` has it unless it was built with `SKIP_DEP_INSTALL=1`). Without one, registering and `--remove` exit 1 and change nothing; only `AGENTS.md` is cleaned by `--remove` when there is no `config.toml` at all
 - an invalid `config.toml`, or a missing, repeated or reversed marker, also aborts without changes; a marker counts only as a comment line of its own, so the marker text quoted in a comment or inside a string is ignored
-- a whole table that another tool added between the markers (`codex mcp add` does this when the issue-memory server is your only MCP server) is healed: registering again, or `--remove`, puts the closing marker right after our tables and keeps that table, byte for byte, after it; a backup is taken. A setting inside our own tables, or a foreign table before them, stops the run with nothing changed (see the problem entry below)
+- `codex mcp remove <name>`, or `codex mcp add <name>` for a server that already exists, deletes the closing marker when that server's table sits right after our block (Codex keeps the comment lines above a table with that table). Registering again, or `--remove`, puts the closing marker back after our last table, but only when removing the block that way leaves every other setting exactly as it was; otherwise the run stops with nothing changed
+- a whole table that another tool added between the markers (`codex mcp add` does this when the issue-memory server is your only MCP server) is healed: registering again, or `--remove`, puts the closing marker right after our tables and keeps that table, byte for byte, after it; a backup is taken. Tables are told apart by their parsed name, so `["mcp_servers".issue_memory.extra]` counts as part of our server and `[mcp_servers."issue_memory.x"]` as another server. A setting inside our own tables (including any sub-table of our server), or a foreign table before them, stops the run with nothing changed (see the problem entry below)
+- the `AGENTS.md` block may hold only the lines this installer writes there; a line you added inside it stops registering and `--remove` with nothing changed, so move it above or below the markers first
 - if another program changes `config.toml` or `AGENTS.md` while the registration runs, the file is not overwritten and the run exits 1; rerun it
-- files are replaced atomically; the previous `config.toml` and `AGENTS.md` are kept next to them as `<name>.codex-issue-memory.bak.<UTC timestamp>`; if a write or the final check fails, the originals are restored
+- files are replaced atomically; the previous `config.toml` and `AGENTS.md` are kept next to them as `<name>.codex-issue-memory.bak.<UTC timestamp>`; if a write or the final check fails, the originals are restored, but only into a file that still holds exactly what the run wrote: a file another program wrote in the meantime is left as it is, its backup is kept, and the message names the backup
 - when the `codex` command is on `PATH`, `codex mcp get issue_memory` is run against the new config as a final check
 - running it again produces identical files
 
@@ -129,7 +132,11 @@ bash uninstall.sh --purge-data   # also delete the data, state and backup direct
 `# codex-issue-memory backup`, and the install root when it contains the
 `.codex-issue-memory-install` marker. Your data is kept unless you pass `--purge-data`:
 when a data, state or backup root or the Codex home lies inside the install root,
-`uninstall.sh` stops with exit status 1 before changing anything.
+`uninstall.sh` stops with exit status 1 before changing anything. When the marked blocks
+cannot be removed (for example a stray marker line, or no TOML parser), `uninstall.sh` stops
+right there with exit status 1 and removes nothing else, so Codex is never left registered to
+a deleted install root. It runs the registration script with the install's own
+`.venv/bin/python` unless `PYTHON_BIN` is set.
 The `.codex-issue-memory.bak.*` copies next to your Codex files are never deleted.
 It exits with status 2 on an unknown argument.
 
@@ -153,7 +160,8 @@ recognisably left by an earlier install: the data root holds `issue_memory.sqlit
 otherwise only its `-wal`, `-shm` and `.migrate.lock` files and a `backups` directory, the state
 root holds only `log`, `run`, `mcp_slots`, `reports`, `calibration_profile.json` and
 `issue_memory_mcp_*` files, and the backup root holds only `issue_memory_*.sqlite3` and
-`issue_memory_*.json` files. For any other non-empty directory it stops with exit status 1
+`issue_memory_*.json` files. A directory it cannot list (no read or search permission)
+counts as not empty. For any other non-empty directory it stops with exit status 1
 before writing anything (`--dry-run` reports the same refusal): point `DATA_ROOT`,
 `STATE_ROOT` or `BACKUP_ROOT` at an empty or new directory, or check the directory and
 `touch` the marker yourself.
@@ -315,7 +323,7 @@ These are acceptable for backup mirrors, but not ideal for the main writable SQL
 
 ### `Refusing to install ... has no .codex-issue-memory-install marker`
 
-- Cause: the install root exists, is not empty and was not created by this installer.
+- Cause: the install root exists, is not empty (or cannot be listed) and was not created by this installer.
 - Fix: pick another `INSTALL_ROOT`, or, if it is an earlier install of this tool, `touch "$INSTALL_ROOT/.codex-issue-memory-install"` and rerun.
 
 ### `config.toml already defines [mcp_servers.issue_memory] outside the codex-issue-memory markers`
@@ -328,6 +336,18 @@ These are acceptable for backup mirrors, but not ideal for the main writable SQL
 - Cause: a setting that is not ours sits inside `[mcp_servers.issue_memory]` or its `.env`, or a foreign table sits before our tables inside the block. (A whole table added after our tables, for example by `codex mcp add`, is moved out by the next registration or removal and does not cause this.)
 - Effect: neither `install.sh --register-codex` nor `uninstall.sh` changes the file, because replacing or removing the block would delete that setting.
 - Fix: move the setting above the `# >>> codex-issue-memory >>>` line or below the `# <<< codex-issue-memory <<<` line, then rerun.
+
+### `Refusing to change the crontab: could not read the current crontab`
+
+- Cause: `crontab -l` failed for a reason other than "no crontab" (for example a busy or unreadable spool). Replacing the crontab now could drop your other jobs.
+- Effect: the crontab is not changed; `install.sh --enable-backup` exits 3 with everything else installed.
+- Fix: check that `crontab -l` works, then run `bash scripts/install_cron.sh` from the install root.
+
+### `ERROR: the Codex files could not be unregistered ... so uninstall stopped`
+
+- Cause: `uninstall.sh` could not remove the marked blocks (the message above it says why).
+- Effect: nothing else was removed; the install root, the crontab line and your data are in place, so Codex still finds the server it is registered to.
+- Fix: fix the reported problem (or remove the marked blocks by hand), then rerun `bash uninstall.sh`.
 
 ### `crontab not found`
 

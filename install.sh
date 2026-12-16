@@ -100,6 +100,12 @@ elif [[ "$INSTALL_ROOT_CANON" == "$SCRIPT_SOURCE_CANON"/* ]] || [[ "$SCRIPT_SOUR
   exit 1
 fi
 
+# True when directory $1 has an entry, or cannot be listed: contents that cannot be
+# checked count as present.
+not_empty() {
+  [[ ! -r "$1" || ! -x "$1" || -n "$(find "$1" -mindepth 1 -print -quit 2>/dev/null)" ]]
+}
+
 # The copy below deletes whatever is in the install root that the bundle does not
 # contain, so an existing directory is only reused when an earlier install marked it.
 if [[ "$COPY_IN_PLACE" == "0" && -e "$INSTALL_ROOT" ]]; then
@@ -108,9 +114,9 @@ if [[ "$COPY_IN_PLACE" == "0" && -e "$INSTALL_ROOT" ]]; then
     exit 1
   fi
   if [[ ! -f "$INSTALL_ROOT_CANON/$SENTINEL" || -L "$INSTALL_ROOT_CANON/$SENTINEL" ]] \
-    && [[ -n "$(find "$INSTALL_ROOT_CANON" -mindepth 1 -print -quit)" ]]; then
+    && not_empty "$INSTALL_ROOT_CANON"; then
     {
-      echo "Refusing to install into $INSTALL_ROOT: it is not empty and has no $SENTINEL marker,"
+      echo "Refusing to install into $INSTALL_ROOT: it is not empty (or cannot be listed) and has no $SENTINEL marker,"
       echo "so it was not created by this installer and its contents would be deleted."
       echo "Choose another INSTALL_ROOT, or empty the directory."
       echo "If it is an earlier install of this tool, run: touch \"$INSTALL_ROOT/$SENTINEL\""
@@ -134,7 +140,11 @@ root_refusal() {
     return 0
   fi
   if [[ -f "$marker" ]]; then return 0; fi
-  if [[ -z "$(find "$dir" -mindepth 1 -print -quit)" ]]; then return 0; fi
+  if [[ ! -r "$dir" || ! -x "$dir" ]]; then
+    echo "it cannot be listed (no read or search permission), so its contents cannot be checked"
+    return 0
+  fi
+  if ! not_empty "$dir"; then return 0; fi
   if [[ "$kind" == "data" && ! -f "$dir/issue_memory.sqlite3" ]]; then
     echo "it is not empty and holds no issue_memory.sqlite3"
     return 0
