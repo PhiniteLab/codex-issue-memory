@@ -1,6 +1,6 @@
 {
   "name": "codex-issue-memory",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Local-first issue memory MCP package for Codex with SQLite-backed retrieval and operational tooling.",
   "author": {
     "name": "Mehmet"

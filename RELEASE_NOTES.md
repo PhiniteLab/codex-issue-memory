@@ -1,13 +1,10 @@
-# Unreleased
-
-Changes since the last published state of the repository. The release number is
-set when the release is cut; see `docs/RELEASING.md`.
+# Release 0.3.0 (2026-12-16)
 
 - **Paper code and pipeline**: the code and offline pipeline of arXiv:2604.27283 (`rl/`, `evaluation/`, `experiments/`, `configs/`, the `issue-memory-paper` CLI, smoke seed data and a reproduction test of the offline smoke results).
-- **Safe upgrades**: schema version 15 adds RL logging tables; an existing database is backed up before pending migrations, and upgrades are serialised.
+- **Safe upgrades**: schema version 15 adds RL logging tables; an existing database is backed up before pending migrations, upgrades are serialised, and an upgrade no longer loses or corrupts the database while a server or the cron backup uses it. `restore-backup` verifies its source first and leaves the live database unchanged on a refusal; backup pruning deletes only this tool's own backups.
 - **`RSCB-MC` shadow mode**: records the controller's would-be choices for study. Off by default; enabled only by an explicit truthy `ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`.
-- **Install contract**: a default install does not touch `~/.codex` or the crontab. Codex registration is opt-in (`--register-codex`), `--dry-run` writes nothing, and the new `uninstall.sh` keeps your data unless `--purge-data` is given.
-- **Privacy**: tokens, keys and URL passwords are redacted before storage; data, backup and state files are owner-only (`0600` / `0700`, best effort); `issue-memory-maint schema-version` is read-only; `docs/THREAT_MODEL.md` states what is stored and which risks remain.
+- **Install contract**: a default install does not touch `~/.codex` or the crontab. Codex registration is opt-in (`--register-codex`), `--dry-run` writes nothing, and the new `uninstall.sh` keeps your data unless `--purge-data` is given. Install and uninstall judge every root by its real path and refuse unsafe ones, the cron installer touches only its own line, and registration keeps tables that `codex mcp add` places inside its block.
+- **Privacy**: every tool argument is redacted before anything is derived from it, so tokens, keys, URL passwords and authorization credentials do not reach storage (rows stored earlier are not rewritten); data, backup and state files are owner-only (`0600` / `0700`, best effort); `issue-memory-maint schema-version` is read-only; `docs/THREAT_MODEL.md` states what is stored and which risks remain.
 - **Engineering**: one version authority (`pyproject.toml`), CI with lint, types, shell checks, coverage floor, dependency audit and package checks, and a release workflow that runs only for a `v*` tag after CI passes and never rewrites an existing release.
 
 ---

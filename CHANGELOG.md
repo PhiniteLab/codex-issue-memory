@@ -5,10 +5,7 @@ Dates are git commit dates.
 
 The format is intentionally simple and human-readable.
 
-## Unreleased
-
-Changes since the last published state of the repository. The version number
-for this release is set when it is cut (see `docs/RELEASING.md`).
+## 0.3.0 (2026-12-16)
 
 ### Added
 
@@ -17,7 +14,7 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 - a database backup before any pending migration is applied, so an upgrade can be rolled back; upgrades are serialised and backup pruning never touches the live database
 - `RSCB-MC` shadow mode: records what the controller would have chosen, for later study. It is off by default and turns on only for an explicit truthy `ISSUE_MEMORY_ENABLE_RSCB_MC_SHADOW`
 - install contract: a default `install.sh` no longer touches `~/.codex` or the crontab; Codex registration is opt-in (`--register-codex`), `--dry-run` prints every action and writes nothing, unknown flags exit 2, and the new `uninstall.sh` keeps stored data unless `--purge-data` is given
-- `scripts/register_codex.py` writes `config.toml` and `AGENTS.md` atomically with a backup, refuses unmarked or broken blocks, is idempotent and supports `--remove`
+- `scripts/register_codex.py` writes `config.toml` and `AGENTS.md` atomically with a backup, refuses unmarked or broken blocks, is idempotent and supports `--remove`. It writes its block before the first table of `config.toml` and moves an older end-of-file block there on re-register; a whole table another tool (for example `codex mcp add`) added inside the markers is moved out after the closing marker and kept byte for byte, by re-register and by `--remove`. A setting inside the tool's own tables, or a foreign table before them, still stops the run with nothing written
 - `docs/THREAT_MODEL.md`: what is stored, trust boundaries, mitigations and the residual risks
 - one version authority (`pyproject.toml`), checked by `tests/test_version_consistency.py`; `codex_issue_memory.__version__` and `agent_eval.__version__` derive from it
 - an evidence label on stored fixes: `issue_match` matches, `issue_search` results, `issue_get` episodes and the `issue_record_resolution` response carry `evidence.level` (`none`, `command_reported`, `output_reported`, `command_and_output_reported`) and `evidence.server_checked` (always `false`), computed at read time from the stored verification command and output, with no schema change; the stored `outcome: "verified"` is kept for compatibility and documented as the caller's statement (`tests/test_evidence_label.py`)
@@ -30,23 +27,46 @@ for this release is set when it is cut (see `docs/RELEASING.md`).
 
 ### Changed
 
-- tokens, API keys and URL passwords are redacted in every stored field and in the logged query
 - database, backup and state files are created with owner-only modes (`0600` / `0700`, best effort)
-- `issue-memory-maint schema-version` is read-only
+- `issue-memory-maint schema-version` is read-only, and on a database that has a `-wal` file it reads a private copy, so it creates no file
+- backup pruning deletes only backups this tool wrote for the same database, oldest first by the timestamp in the name, and never the backup just written; a symlinked database path is resolved, so the lock, the fingerprint and `schema-version` agree
+- the migration lock is taken only when a migration is pending, waits at most 30 seconds, and `restore-backup` takes it too; each migration commits together with its ledger row; the 50 ms wait of the shadow write covers opening the connection
+- `restore-backup` verifies the source read-only first, never lets its safety backup prune the source, and leaves the live database unchanged on any refusal
+- `install.sh` and `uninstall.sh` judge every root by its real path: `/`, the home directory and its parents are refused, and so are a data, state or backup root and `CODEX_HOME` inside the install root; a legacy data root is adopted only when it holds nothing but the database files and backups; `--purge-data` refuses a symlinked root however it is spelled; `install.env` is written shell-quoted, so a path is never run as code; a failed install step exits 1
+- the cron installer touches only the line that ends in `# codex-issue-memory backup`
+- Codex registration counts a marker only as a line of its own; content another tool put inside the block stops registration and removal instead of being deleted; a file that changed during the run is not overwritten; CRLF files round-trip
 - the end-to-end MCP reuse harness checks that the server interpreter has the `mcp` package before it starts and reports a server that exited at once, instead of waiting out a timeout
 - `tomli` is a dependency on Python 3.10
 - a missing paper or RL config file or directory is an error that names the path, and so is an RL config directory that lacks the file of a method the algorithm-comparison, bandit, ablation or reward-sensitivity step runs; before, the experiments fell back to built-in defaults (when the config was not found relative to the working directory, 18 of the 42 published result files changed from another directory, with exit code 0: measured once before this change, no test pins the count). From the repository root the outputs are unchanged (`tests/test_paper_config_resolution.py`)
 - a paper or RL config file that is present but is not a config is an error too: a method config must be a JSON object whose `method_name` is its file name and which has `policy_parameters` and `reward_parameters` objects (a second file for one method is refused), a paper config needs `method_name` and `thresholds`, and the oracle row requires `reward_default.json` in every step; before, such a file was read as an empty config and the step ran on built-in defaults with exit code 0 (`tests/test_paper_config_resolution.py`). Nothing is written when the check fails, and the outputs from the repository root are unchanged
-- `docs/paper/EVIDENCE.md`: every number in the prose is the value of a claims-table row (computed by the helper of the test that pins it, where there is one) or is listed as not pinned with its reason; the default config paths are described as relative to the working directory; the one-decision lead is stated as a property of the published event order; `tests/test_evidence_claims.py` checks all of it
+- `docs/paper/EVIDENCE.md`: every number in the prose is the value of a claims-table row (computed by the helper of the test that pins it, where there is one) or is listed as not pinned with its reason; the default config paths are described as relative to the working directory; the one-decision lead is stated as a property of the published event order; `tests/test_evidence_claims.py` checks all of it; the page scopes its statements about the paper to the first arXiv version and says what the revised version states instead (the `SafetyOverride` and trusted-injection definition, no latency ordering), and `tests/test_benchmark_semantics.py` pins the replay lead at event level (one differing event, its action and its reason)
 - `docs/paper/REPRODUCIBILITY.md`: states the working directory, the interpreter choice and the Python versions (3.10 and 3.12) on which the byte-for-byte reproduction was checked
-- the release workflow fetches every tag and runs `scripts/check_release.py`: the tag's version must be the first numbered section of `CHANGELOG.md` and `RELEASE_NOTES.md`, the section must not say "never tagged" or carry the Unreleased opening paragraph, and the version must be higher than every other `v*` tag
+- the release workflow fetches every tag and runs `scripts/check_release.py`: the tag's version must be the first numbered section of `CHANGELOG.md` and `RELEASE_NOTES.md`, the section must not be marked as skipped or carry the Unreleased opening paragraph, and the version must be higher than every other `v*` tag
 - the README subtitle is "Abstention-aware issue memory for Codex", and the documentation says "recorded" or "caller-reported" where it said "verified": the server does not check a fix
 
 ### Fixed
 
 - the release workflow no longer rewrites the notes of a release that already exists
+- a schema upgrade no longer loses its migration, stops with "database disk image is malformed" or corrupts the database when another process (a running server, the cron backup) uses the database meanwhile: the pre-migration fingerprint is read in a separate process, so the upgrading process keeps SQLite's file lock
 - documentation: the `false_positive` reward is -2.50 (it was documented as -1.0); the "known learning gaps" list that the code had already closed is replaced; the feature-weight table lists the ranker's actual keys and weights; an unmeasured shadow-mode cost and an unsourced coverage figure are removed; the rollout thresholds are labelled as suggestions
 - the paper `report` and `plots` steps read `reward_sensitivity.json`, the file the pipeline writes, and no longer prefer a leftover `reward_sensitivity_results.json` in the output directory (it changed `PAPER_RESULTS_SUMMARY.md` with exit code 0); the 42 published files are unchanged (`tests/test_paper_report_inputs.py`)
+- Registering again or uninstalling works after `codex mcp add <name>` replaced, or `codex mcp remove <name>` removed, the server listed right after the issue-memory block in `config.toml`: the closing marker Codex deleted is put back, but only when that provably leaves every other setting as it was.
+- `uninstall.sh` stops, and removes nothing else, when it cannot remove the Codex registration, so Codex is never left pointing at a deleted install. It now runs the registration script with the install's own Python by default.
+- When undoing a failed registration, a `config.toml` or `AGENTS.md` that another program wrote in the meantime is no longer overwritten or deleted. It is left as it is, and the message names the kept backup.
+- `--enable-backup` no longer replaces a crontab it could not read, and it saves the previous crontab in the state directory before changing it.
+- `--enable-backup` refuses install or state paths that contain characters the cron shell would act on (`$`, backtick, quotes, `\`, `;`, `&`, `|`, `<`, `>`, `%`, line breaks), instead of writing a cron line that could run part of the path.
+- Without a TOML parser (Python 3.10 without `tomli`), registering and removing now stop with nothing changed, instead of editing `config.toml` unchecked.
+- Settings under the issue-memory server are recognised in any TOML spelling (quoted keys, arrays of tables), so they are never left behind as a broken partial server. Another server whose name only looks similar is moved out of the block and kept.
+- A directory the installer cannot list is treated as not empty, so the installer no longer adopts it or overwrites what it holds.
+- A line you add inside the issue-memory block of `AGENTS.md` now stops registration and removal instead of being deleted.
+- `--remove` no longer leaves the block's closing comments behind when another server's table sat after them.
+
+### Security
+
+- every MCP tool argument is redacted before the query profile, fingerprints, tags, repo name and preference conditions are derived, so no secret reaches storage, and the logged query is redacted too. Covered: secret-named keys in any case or quoting, an `Authorization` scheme and its credential, PGP and truncated private keys, URL passwords (also behind a token user, or with a raw `@` or `/`), tokens and API keys in every field; placeholders, prose words, type names and identifiers stay unchanged, and `env_json` stays valid JSON. Rows stored earlier are not rewritten
+- a JSON value under a non-secret key is kept only when it reads as an identifier (words of at most 22 letters, those over 16 letters without a run of five consonants, and digit runs of at most 8), so a long random lowercase token is redacted; upper-case or `SHA1`/`sha256` hex revisions are kept unless a word of the key names a secret (`WEBHOOK_SECRET_SHA256`, `HMAC_KEY_SHA256`)
+- redaction also removes a URL password behind a vendor-token user, the credential after an auth scheme word (`{Authorization=Bearer X}`, `api_token=Basic X`), values after `:=`, `?=` and `+=`, YAML block scalars under a secret name, and secret JSON keys in `env_json`, so they no longer reach env fingerprints or variant keys
+- `SECURITY.md` and `docs/THREAT_MODEL.md` state exactly what is and is not redacted
 
 ## 0.2.0 (2026-04-10, never tagged)
 

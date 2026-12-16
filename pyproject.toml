@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "codex-issue-memory"
-version = "0.1.0"
+version = "0.3.0"
 description = "Abstention-aware issue memory for Codex: a local MCP server backed by SQLite"
 readme = "README.md"
 license = "MIT"
