@@ -340,7 +340,7 @@ def test_security_policy_links_the_threat_model() -> None:
 # SECRET_PROBES because a truncated key block is redacted to the end of the text
 # and would hide the probes joined after it in the store-level test.
 EXTRA_SECRET_PROBES: list[tuple[str, str]] = [
-    # B1: secret names in any case, glued names, YAML keys.
+    # Secret names in any case, glued names, YAML keys.
     ("connect failed: db_password=Hunter2Canary01", "Hunter2Canary01"),
     ("Db_Password=Hunter2Canary02 rejected", "Hunter2Canary02"),
     ("openai_api_key=lowerKey12345", "lowerKey12345"),
@@ -356,14 +356,14 @@ EXTRA_SECRET_PROBES: list[tuple[str, str]] = [
     ("PGPASSWORD=PgCanary08 psql -h db -U app", "PgCanary08"),
     ("const cfg = {clientSecret: 'CamelCanary41x'}", "CamelCanary41x"),
     ("TOKEN=abc", "abc"),
-    # B2: quoted keys (JSON, Python dict reprs).
+    # Quoted keys (JSON, Python dict reprs).
     ('request body {"password": "JsonCanary15pw"} rejected', "JsonCanary15pw"),
     ('{"OPENAI_API_KEY": "JsonCanary16abc"}', "JsonCanary16abc"),
     ('{"api_key":"JsonCanary17xyz"}', "JsonCanary17xyz"),
     ("settings={'password': 'ReprCanary18', 'user': 'app'}", "ReprCanary18"),
     ('{"token": "abc123def456ghi789"}', "abc123def456ghi789"),
     ('{\\"password\\": \\"EscapedCanary42\\"}', "EscapedCanary42"),
-    # M5: the scheme and the credential of an Authorization header.
+    # The scheme and the credential of an Authorization header.
     (
         "curl -H 'Authorization: Basic Q2FuYXJ5MTA6aHVudGVyMnB3ZA==' https://api.example.com",
         "Q2FuYXJ5MTA6aHVudGVyMnB3ZA==",
@@ -373,7 +373,7 @@ EXTRA_SECRET_PROBES: list[tuple[str, str]] = [
     ('Authorization: Digest username="bob", response="DigestCanary44"', "DigestCanary44"),
     ("Authorization: OpaqueCanary45", "OpaqueCanary45"),
     ("bearer Zx9OpaqueBearer0123", "Zx9OpaqueBearer0123"),
-    # M6: PGP key blocks and key blocks with no END line (fail closed to the end).
+    # PGP key blocks and key blocks with no END line (fail closed to the end).
     (
         "-----BEGIN PGP PRIVATE KEY BLOCK-----\n\nlQOYBGCanaryPgp21xyz\n-----END PGP PRIVATE KEY BLOCK-----",
         "lQOYBGCanaryPgp21xyz",
@@ -383,11 +383,11 @@ EXTRA_SECRET_PROBES: list[tuple[str, str]] = [
         "b3BlbnNzaC1rZXktdjEAPEMCANARY13zz\nAAAAMwAAAAtzc2gtZWQyNTUxOQAAACBb",
         "AAAAMwAAAAtzc2gtZWQyNTUxOQAAACBb",
     ),
-    # C1: URL userinfo with no colon, raw "@" or "/" in the password.
+    # URL userinfo with no colon, raw "@" or "/" in the password.
     ("git clone https://TokCanary32opaque9@github.com/org/repo.git", "TokCanary32opaque9"),
     ("postgres://app:p@ssUrlCanary33@db.internal:5432/app", "ssUrlCanary33"),
     ("https://user:pa/ssUrlCanary9@host.example/x", "ssUrlCanary9"),
-    # C1: quoted values with spaces, values cut at "," or ";".
+    # Quoted values with spaces, values cut at "," or ";".
     ('DB_PASSWORD="correct horse QuoteCanary29 staple"', "horse QuoteCanary29 staple"),
     ('DB_PASSWORD="unterminated TailCanary46', "TailCanary46"),
     ("DB_PASSWORD=abc,CommaCanary30", "CommaCanary30"),
