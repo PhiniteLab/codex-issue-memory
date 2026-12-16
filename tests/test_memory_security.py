@@ -37,6 +37,7 @@ SECRET_PROBES: list[tuple[str, str]] = [
         "github_pat_11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzAB",
         "11ABCDEFG0123456789_abcdefghijklmnopqrstuvwxyzAB",
     ),
+    # Split so the source text is not itself a token-shaped string.
     ("slack xox" + "b-1234567890-abcdefghijklmnop", "1234567890-abcdefghijklmnop"),
     ("google AIzaSyA1234567890abcdefghijklmnopqrstuv", "SyA1234567890abcdefghijklmnopqrstuv"),
     (
