@@ -228,9 +228,9 @@ def insert_config_block(text: str, block: str) -> str:
 
 
 NO_TOML_PARSER = (
-    "no TOML parser is available (Python 3.11+ has one; on Python 3.10 install the tomli "
-    "package, or run this script with the install's .venv/bin/python), so config.toml cannot "
-    "be checked. Nothing was changed."
+    "no TOML parser is available, so config.toml cannot be checked. Nothing was changed. "
+    "Run it with Python 3.11 or newer, or install the tomli package; from uninstall.sh: "
+    "PYTHON_BIN=/path/to/python3.11 bash uninstall.sh"
 )
 
 

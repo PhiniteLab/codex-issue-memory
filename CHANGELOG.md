@@ -60,6 +60,7 @@ The format is intentionally simple and human-readable.
 - A directory the installer cannot list is treated as not empty, so the installer no longer adopts it or overwrites what it holds.
 - A line you add inside the issue-memory block of `AGENTS.md` now stops registration and removal instead of being deleted.
 - `--remove` no longer leaves the block's closing comments behind when another server's table sat after them.
+- after an install made by 0.1.0, `uninstall.sh` explains that the install root has no marker because older installs did not write one and shows how to remove it, and the no-TOML-parser message names the fix (`PYTHON_BIN=/path/to/python3.11 bash uninstall.sh`)
 
 ### Security
 

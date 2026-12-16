@@ -197,7 +197,8 @@ main() {
   if [[ ! -e "$INSTALL_ROOT" ]]; then
     echo "No install root at $INSTALL_ROOT."
   elif [[ ! -e "$INSTALL_ROOT/$SENTINEL" ]]; then
-    echo "Leaving $INSTALL_ROOT in place: it has no $SENTINEL marker, so it was not created by install.sh."
+    echo "Leaving $INSTALL_ROOT in place: it has no $SENTINEL marker (installs before 0.3.0 did not write one, or the directory is not ours)."
+    echo "If it holds only this project's install, remove it yourself: rm -rf -- \"$INSTALL_ROOT\""
   elif [[ "$DRY_RUN" == "1" ]]; then
     plan "delete the install root $INSTALL_ROOT"
   else
